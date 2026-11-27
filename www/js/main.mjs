@@ -27,6 +27,7 @@ import './cloud-sync.js';
 import './activation.js';
 import './telemetry.js';
 import './sync.js';
+import './sequence.js';
 
 // 1f. Câmbio (Frankfurter API) — taxas de moeda com cache offline
 import './fx.js';
@@ -143,6 +144,15 @@ if (typeof window !== 'undefined') {
       if (ativo) {
         if (window.Telemetry) window.Telemetry.init();
         if (window.Sync) window.Sync.init();
+        // v1.20 — reserva antecipada do próximo número fiscal global.
+        if (window.FiscalSequence && window.FiscalSequence.prefetch) {
+          var cfg = window.FiscalConfig || {};
+          window.FiscalSequence.prefetch(
+            'FT',
+            cfg.series || 'A',
+            new Date().getFullYear()
+          ).catch(function () {});
+        }
       }
     });
   }

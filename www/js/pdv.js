@@ -1254,17 +1254,45 @@
               // Reserva o próximo nº verificando o índice único &receiptNumber:
               // mesmo que um restauro de backup recue o contador, avança até achar
               // um número livre em vez de falhar com ConstraintError.
-              function reserveReceipt() {
-                seq += 1;
-                var candidate = window.generateReceiptNumber(seq);
+              function livre(candidate) {
                 return window.db.sales
                   .where('receiptNumber')
                   .equals(candidate)
                   .first()
                   .then(function (existing) {
-                    if (existing) return reserveReceipt();
-                    return candidate;
+                    return existing ? null : candidate;
                   });
+              }
+
+              // v1.20 — tenta primeiro o número GLOBAL da licença (servidor).
+              // Assim o celular e o desktop nunca usam o mesmo recibo.
+              function reserveReceipt() {
+                var globalPromise =
+                  window.Sequence && window.Sequence.next
+                    ? window.Sequence.next('receipt', '')
+                    : Promise.resolve(null);
+                return globalPromise.then(function (globalSeq) {
+                  if (globalSeq != null) {
+                    return livre(window.generateReceiptNumber(globalSeq)).then(function (ok) {
+                      if (ok) {
+                        seq = Math.max(seq, globalSeq); // mantém o contador local alinhado
+                        return ok;
+                      }
+                      // Número global colidiu (restore antigo): tenta o próximo bloco.
+                      if (window.Sequence) window.Sequence.resetar('receipt', '');
+                      return reserveReceipt();
+                    });
+                  }
+                  // OFFLINE — fallback ao contador local existente.
+                  seq += 1;
+                  return livre(window.generateReceiptNumber(seq)).then(function (ok) {
+                    if (ok) {
+                      if (window.Sequence) window.Sequence.marcarLocal('receipt', '', seq);
+                      return ok;
+                    }
+                    return reserveReceipt();
+                  });
+                });
               }
               return reserveReceipt().then(function (receiptNumber) {
                 var sale = {
