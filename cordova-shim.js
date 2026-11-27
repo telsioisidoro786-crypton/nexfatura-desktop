@@ -92,6 +92,75 @@
     },
   };
 
+  // v1.21 — leitor USB HID via WebHID (sem dependências nativas).
+  // Pistolas em modo teclado enviam relatórios de 8 bytes: modifier, ..., keycode.
+  // Mapa HID usage → caractere (o necessário para dígitos, letras e símbolos comuns).
+  var HID_MAP = {
+    4:'a',5:'b',6:'c',7:'d',8:'e',9:'f',10:'g',11:'h',12:'i',13:'j',14:'k',15:'l',16:'m',
+    17:'n',18:'o',19:'p',20:'q',21:'r',22:'s',23:'t',24:'u',25:'v',26:'w',27:'x',28:'y',29:'z',
+    30:'1',31:'2',32:'3',33:'4',34:'5',35:'6',36:'7',37:'8',38:'9',39:'0',
+    40:'\n',44:' ',45:'-',46:'=',47:'[',48:']',49:'\\',51:';',52:"'",53:'`',54:',',55:'.',56:'/',
+    57:'!',58:'@',59:'#',60:'$',61:'%',62:'^',63:'&',64:'*',65:'(',66:')',
+    79:'→',80:'←',81:'↓',82:'↑',
+  };
+  var SHIFT_MAP = {
+    30:'!',31:'@',32:'#',33:'$',34:'%',35:'^',36:'&',37:'*',38:'(',39:')',
+    45:'_',46:'+',47:'{',48:'}',49:'|',51:':',52:'"',53:'~',54:'<',55:'>',56:'?',
+  };
+  var bufferHid = '';
+
+  function hidParaTexto(dados) {
+    var arr = new Uint8Array(dados);
+    var shift = !!(arr[0] & 0x22);
+    var out = '';
+    for (var i = 0; i < arr.length; i++) {
+      var k = arr[i];
+      if (k === 0 || k === 1) continue;
+      if (k === 40 || k === 0x58) { out += '\n'; continue; } // Enter
+      if (k === 42 || k === 0x29) { continue; } // Esc
+      var ch = shift && SHIFT_MAP[k] ? SHIFT_MAP[k] : HID_MAP[k];
+      if (ch) out += ch;
+    }
+    return out;
+  }
+
+  function emitirCodigo() {
+    var codigo = bufferHid.trim();
+    bufferHid = '';
+    if (codigo.length >= 3 && w.dispatchEvent) {
+      w.dispatchEvent(new CustomEvent('nexfatura:hid-barcode', { detail: codigo }));
+    }
+  }
+
+  function iniciarHid() {
+    if (!w.navigator || !w.navigator.hid) return;
+    w.navigator.hid.getDevices().then(function (devices) {
+      if (devices.length) return dispositivosHid(devices);
+      return w.navigator.hid.requestDevice({ filters: [] }).then(dispositivosHid).catch(function () {});
+    }).catch(function () {});
+  }
+
+  function dispositivosHid(devices) {
+    devices.forEach(function (device) {
+      try {
+        device.open().then(function () {
+          device.addEventListener('inputreport', function (e) {
+            var texto = hidParaTexto(e.data.buffer || e.data);
+            for (var i = 0; i < texto.length; i++) {
+              if (texto[i] === '\n') emitirCodigo();
+              else bufferHid += texto[i];
+            }
+          });
+        }).catch(function () {});
+      } catch (_) {}
+    });
+  }
+
+  // Tentar automaticamente dispositivos já emparelhados; senão o botão de scan
+  // do PDV pode pedir permissão ao utilizador.
+  setTimeout(iniciarHid, 1500);
+  w.__nexfaturaHid = { start: iniciarHid, map: HID_MAP };
+
   function ready() {
     setTimeout(function () {
       w.dispatchEvent && w.dispatchEvent(new Event('deviceready'));

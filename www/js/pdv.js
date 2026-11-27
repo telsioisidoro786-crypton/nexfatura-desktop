@@ -179,6 +179,15 @@
   // Leitor físico de código de barras (pistola USB/Bluetooth em modo HID)
   // -----------------------------------------------------------------------
   function bindPhysicalBarcodeScanner() {
+    // v1.21 — leitor USB HID nativo do desktop (via ponte Electron).
+    // O código chega já completo e éprocessado exatamente como o teclado.
+    window.addEventListener('nexfatura:hid-barcode', function (e) {
+      if (App.state.currentView !== 'pdv') return;
+      if (document.querySelector('.modal-overlay:not(.hidden)')) return;
+      var codigo = String((e && e.detail) || '').trim();
+      if (codigo.length >= 3) onBarcodeDecoded(codigo);
+    });
+
     window.addEventListener('keydown', function (e) {
       if (App.state.currentView !== 'pdv') return;
       if (document.querySelector('.modal-overlay:not(.hidden)')) return;
@@ -1641,6 +1650,17 @@
           App.toast(App.t('pdv.no_sales'), 'info');
           return;
         }
+        // v1.21 — recupera o documento fiscal da venda (após restart).
+        lastFiscalDoc = null;
+        if (window.db.fiscalDocs && window.db.fiscalDocs.toArray) {
+          return window.db.fiscalDocs.toArray().then(function (docs) {
+            var encontrado = docs.find(function (d) {
+              return d.sourceRef && d.sourceRef.saleId === sale.id;
+            });
+            if (encontrado) lastFiscalDoc = encontrado;
+            openReceiptModal(sale);
+          });
+        }
         openReceiptModal(sale);
       })
       .catch(function (err) {
@@ -1652,7 +1672,7 @@
   function sendWhatsApp() {
     if (!lastSale) return;
     window.getSettings().then(function (settings) {
-      var text = encodeURIComponent(buildReceiptText(lastSale, settings));
+      var text = encodeURIComponent(buildReceiptText(lastSale, settings, lastFiscalDoc));
       var url = 'https://wa.me/?text=' + text;
       if (window.cordova && window.cordova.InAppBrowser) {
         window.cordova.InAppBrowser.open(url, '_system');

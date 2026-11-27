@@ -46,6 +46,16 @@ contextBridge.exposeInMainWorld('Desktop', {
     ipcRenderer.send('nexfatura:notificar', titulo, corpo);
   },
 
+  // v1.21 — leitor de código de barras USB HID (sincronizado com o sistema)
+  onBarcode: function (callback) {
+    return ipcRenderer.on('nexfatura:barcode', function (_e, code) {
+      callback(String(code || ''));
+    });
+  },
+  listarLeitores: function () {
+    return ipcRenderer.invoke('nexfatura:hidtypes');
+  },
+
   // v1.18 — sincronização USB (pasta Download/NexFatura)
   gravarFicheiroSync: function (nome, conteudo) {
     return ipcRenderer.invoke('nexfatura:sync-gravar', nome, conteudo);
@@ -63,7 +73,7 @@ contextBridge.exposeInMainWorld('Desktop', {
   },
 
   versao: function () {
-    return '1.20.0';
+    return '1.21.0';
   },
 
   plataforma: function () {

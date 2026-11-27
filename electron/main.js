@@ -173,6 +173,22 @@ ipcMain.handle('nexfatura:sync-listar', async () => {
 });
 
 // ---------------------------------------------------------------------------
+// v1.21 — Leitor de código de barras USB HID via WebHID (sem binários nativos).
+// A permissão é concedida no renderer; aqui apenas autorizamos o pedido.
+// ---------------------------------------------------------------------------
+app.on('web-contents-created', (_event, contents) => {
+  contents.session.setPermissionRequestHandler(function (wc, permission, callback) {
+    if (permission === 'hid') return callback(true);
+    callback(false);
+  });
+});
+
+ipcMain.handle('nexfatura:hidtypes', async () => {
+  // O renderer enumera com navigator.hid.getDevices(); mantemos a API compatível.
+  return [];
+});
+
+// ---------------------------------------------------------------------------
 // Ciclo de vida
 // ---------------------------------------------------------------------------
 app.whenReady().then(async () => {

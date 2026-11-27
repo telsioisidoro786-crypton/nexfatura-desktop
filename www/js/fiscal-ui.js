@@ -96,8 +96,9 @@
   // v1.16.1 — Reimpressão de documento fiscal
   // -----------------------------------------------------------------------
   /** Constrói o texto ESC/POS/termico de um documento fiscal imutável. */
-  function buildFiscalDocText(doc, settings) {
+  function buildFiscalDocText(doc, settings, via) {
     settings = settings || {};
+    via = via || 'cliente';
     var cols =
       window.Printer && window.Printer.columnsForPaperWidth
         ? window.Printer.columnsForPaperWidth(settings.paperWidth)
@@ -112,11 +113,13 @@
     var linhas = [rule, center(settings.companyName || 'NexFatura')];
     if (settings.companyNIF) linhas.push(center('NIF: ' + settings.companyNIF));
     linhas.push(rule, center(doc.type + ' ' + (doc.docNo || '')), center('DOCUMENTO FISCAL'));
+    linhas.push(center(via === 'empresa' ? 'VIA EMPRESA' : 'VIA CLIENTE'));
     if (doc.customer) {
       if (doc.customer.taxId) linhas.push('Contribuinte: ' + doc.customer.taxId);
       if (doc.customer.name) linhas.push('Nome: ' + doc.customer.name);
     }
     linhas.push('Data: ' + (doc.issuedAt || ''));
+    linhas.push('Serie: ' + (doc.series || 'A') + '/' + (doc.year || ''));
     linhas.push(new Array(cols + 1).join('-'));
     (doc.lines || []).forEach(function (l) {
       linhas.push(String(l.description || ''));
@@ -126,7 +129,8 @@
           ' x ' +
           (l.unitPriceCents / 100 || 0).toFixed(2) +
           ' = ' +
-          (l.grossCents / 100 || 0).toFixed(2)
+          (l.grossCents / 100 || 0).toFixed(2) +
+          (l.rate ? '  [' + l.rate + ']' : '')
       );
     });
     linhas.push(new Array(cols + 1).join('-'));
@@ -135,12 +139,56 @@
     linhas.push('TOTAL: ' + ((doc.grossCents || 0) / 100).toFixed(2));
     linhas.push(rule);
     if (doc.hash) linhas.push('Hash AGT: ' + String(doc.hash).slice(0, 16));
+    if (doc.signature) linhas.push('Assinatura: ' + String(doc.signature).slice(0, 20));
+    if (doc.keyId) linhas.push('Chave: ' + doc.keyId);
     linhas.push(doc.sigState === 'signed' ? 'Assinado digitalmente' : 'Por assinar');
+    if (window.NexQR && window.NexQR.fiscalPayload) {
+      linhas.push('QR: ' + window.NexQR.fiscalPayload(doc));
+    }
     linhas.push(rule);
     return linhas.join('\n');
   }
 
-  /** Imprime um documento fiscal pela impressora configurada (via PrintQueue). */
+  /** Constrói o HTML de impressão do desktop com QR desenhado. */
+  function buildFiscalHtml(doc, settings, via) {
+    var texto = buildFiscalDocText(doc, settings, via);
+    var qr = window.NexQR && window.NexQR.fiscalPayload
+      ? window.NexQR.dataUrl(window.NexQR.fiscalPayload(doc), 'M', 4)
+      : null;
+    var esc = function (s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    };
+    return '<!DOCTYPE html><html><head><meta charset="utf-8"><style>' +
+      'body{font:12px ui-monospace,Consolas,monospace;white-space:pre-wrap;padding:10px;text-align:center}' +
+      '.qr{display:block;margin:8px auto;width:190px;height:190px}' +
+      '</style></head><body>' +
+      (qr ? '<img class="qr" src="' + qr + '" alt="QR fiscal">' : '') +
+      '<pre style="font:inherit;white-space:pre-wrap;text-align:left">' + esc(texto) + '</pre>' +
+      '</body></html>';
+  }
+
+  /** Imprime UMA via: desktop (HTML com QR) ou APK (ESC/POS + QR nativo). */
+  function imprimirVia(doc, settings, printer, via) {
+    var texto = buildFiscalDocText(doc, settings, via);
+    // Desktop: driver Windows com QR em imagem.
+    if (window.Desktop && typeof window.Desktop.imprimir === 'function') {
+      return window.Desktop.imprimir(buildFiscalHtml(doc, settings, via));
+    }
+    // APK: texto ESC/POS e depois QR nativo se disponível.
+    return window.Printer.print(printer, texto, {
+      logoDataUrl: settings.companyLogo,
+      paperWidth: settings.paperWidth,
+    }).then(function () {
+      if (window.EscposPrinter && window.EscposPrinter.isAvailable() && printer &&
+          (printer.transport === 'bluetoothSerial' || printer.transport === 'escpos-bluetooth') &&
+          window.NexQR && window.NexQR.fiscalPayload) {
+        return window.EscposPrinter.printQr(printer, window.NexQR.fiscalPayload(doc))
+          .catch(function () { /* QR opcional: impressora pode não suportar */ });
+      }
+    });
+  }
+
+  /** Imprime o documento fiscal em 2 vias: cliente e empresa. */
   function printFiscalDoc(doc) {
     Promise.all([
       window.getSettings ? window.getSettings() : Promise.resolve({}),
@@ -159,14 +207,11 @@
       .then(function (r) {
         var settings = r[0];
         var printer = r[1];
-        var texto = buildFiscalDocText(doc, settings);
-        return window.Printer.print(printer, texto, {
-          logoDataUrl: settings.companyLogo,
-          paperWidth: settings.paperWidth,
-        });
+        return imprimirVia(doc, settings, printer, 'cliente')
+          .then(function () { return imprimirVia(doc, settings, printer, 'empresa'); });
       })
       .then(function () {
-        toast(t('fiscal.print.ok', 'Documento enviado para impressão.'), 'success');
+        toast(t('fiscal.print.ok', 'Fatura impressa (cliente + empresa).'), 'success');
       })
       .catch(function (err) {
         var detalhe =

@@ -167,9 +167,9 @@
     if (!EscposPrinter.isAvailable()) {
       return Promise.reject(new Error('Plugin de impressora térmica não disponível.'));
     }
-    if (!_config.enabled) {
-      return Promise.reject(new Error('Impressora ESC/POS desabilitada nas definições.'));
-    }
+    // v1.21 — o gate `escposEnabled` foi removido: a delegação em Printer.print
+    // só encaminha aqui impressoras com transport 'escpos-bluetooth', portanto
+    // a própria seleção da impressora já é a autorização explícita.
     var nome = (printer && (printer.identifier || printer.name)) || printer;
     if (!nome) return Promise.reject(new Error('Impressora não informada.'));
 

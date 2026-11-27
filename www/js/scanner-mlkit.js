@@ -108,7 +108,18 @@
   // Detetar qual plugin nativo está disponível
   // -----------------------------------------------------------------------
   function getNativePlugin() {
-    // cordova-plugin-mlkit-barcode-scanner
+    // cordova-plugin-mlkit-barcode-scanner — o plugin faz clobbers em
+    // `cordova.plugins.mlkit.barcodeScanner` (ver plugin.xml). O nome antigo
+    // `MLKitBarcodeScanner` nunca existiu, por isso o módulo era código morto.
+    if (
+      window.cordova &&
+      window.cordova.plugins &&
+      window.cordova.plugins.mlkit &&
+      window.cordova.plugins.mlkit.barcodeScanner &&
+      typeof window.cordova.plugins.mlkit.barcodeScanner.scan === 'function'
+    ) {
+      return 'mlkit';
+    }
     if (
       window.cordova &&
       window.cordova.plugins &&
@@ -151,7 +162,9 @@
 
     if (plugin === 'mlkit') {
       return new Promise(function (resolve, reject) {
-        window.cordova.plugins.MLKitBarcodeScanner.scan(
+        var nativo = (window.cordova.plugins.mlkit && window.cordova.plugins.mlkit.barcodeScanner) ||
+          window.cordova.plugins.MLKitBarcodeScanner;
+        nativo.scan(
           {
             formats: _config.formats.join(','),
             prompt: _config.prompt,

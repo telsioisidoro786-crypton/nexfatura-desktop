@@ -28,6 +28,7 @@ import './activation.js';
 import './telemetry.js';
 import './sync.js';
 import './sequence.js';
+import './qr.js';
 
 // 1f. Câmbio (Frankfurter API) — taxas de moeda com cache offline
 import './fx.js';

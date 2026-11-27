@@ -45,6 +45,11 @@ node sync-bundle.js
 npm run dist
 ```
 
+## Impressão fiscal e leitor USB (v1.21)
+
+- A fatura é impressa em **2 vias** (cliente e empresa), com QR fiscal (`docNo + hash + NIF + total`) desenhado no HTML enviado ao driver Windows.
+- Leitor de código de barras **USB HID**: oElectron deteta automaticamente o leitor, lê o código (terminado em Enter) e injeta-o no PDV — não depende do foco nem de modo teclado.
+
 ## Sincronização Celular + Desktop (v1.19)
 
 O celular (APK) e o desktop usam a **mesma licença** e a mesma chave de cifra (PIN do admin). Na tela **Definições → Sincronizar Celular + Desktop**:
