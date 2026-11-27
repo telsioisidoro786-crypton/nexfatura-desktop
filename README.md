@@ -1,0 +1,57 @@
+# NexFatura Desktop (Windows)
+
+Versão `.exe` do **NexFatura PDV** para Windows. Mesmas funções do APK, com:
+
+- **Impressora térmica USB / Windows** (driver do sistema, via `window.print`)
+- **Leitor de código de barras como teclado (HID)** — funciona em qualquer campo do PDV
+- **Licença obrigatória** (mesma chave `NXF-...` do NexFatura Control)
+- **System tray**, **auto-start opcional**, **notificações** e **auto-update**
+- Dados locais (IndexedDB no perfil do Electron) — continua funcionando offline
+
+## Estrutura
+
+- `electron/main.js` — janela, tray, auto-start, servidor HTTP local do bundle, auto-update
+- `electron/preload.js` — ponte segura: impressão Windows, notificações
+- `www/` — cópia do bundle do app Cordova + `cordova-shim.js` (emula Cordova no desktop)
+- `cordova-shim.js` — origem do shim (copiada para `www/` por `sync-bundle.js`)
+- `build/icon.ico` — ícone
+- `sync-bundle.js` — sincroniza `../app-cordova/www` para `www/`
+
+## Desenvolvimento
+
+```powershell
+cd nexfatura-desktop
+npm install
+npm start
+```
+
+## Gerar o instalador (NSIS)
+
+```powershell
+npm run dist
+```
+
+O instalador fica em `dist/NexFatura Setup 1.18.0.exe`.
+
+## Atualizar o bundle do PDV
+
+Sempre que o app Cordova mudar:
+
+```powershell
+cd ../app-cordova
+npm run bundle
+cd ../nexfatura-desktop
+node sync-bundle.js
+npm run dist
+```
+
+## Auto-update
+
+O `electron-updater` verifica releases no repositório GitHub `nexfatura-desktop`.
+Para publicar, crie um Release com o `.exe` e o `latest.yml` gerados pelo `electron-builder`.
+
+## Notas
+
+- O painel administrativo (`nexfatura-control`) é uma área separada e não é mostrado aos utilizadores do PDV.
+- A impressão usa o driver Windows; configure a impressora térmica como impressora padrão no Windows.
+- O leitor HID deve estar configurado para "enviar ENTER" após a leitura (padrão na maioria dos leitores).

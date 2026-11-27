@@ -1,0 +1,28 @@
+{
+  "name": "NexFatura — Ponto de Venda Offline",
+  "short_name": "NexFatura",
+  "description": "Sistema de ponto de venda offline para Android. Venda, gerencie estoque e clientes, tudo sem internet.",
+  "start_url": "/index.html",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1a1a2e",
+  "theme_color": "#16213e",
+  "lang": "pt-AO",
+  "icons": [
+    {
+      "src": "img/icon.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "res/icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "categories": ["business", "finance"],
+  "prefer_related_applications": false
+}

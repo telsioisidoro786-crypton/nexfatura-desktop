@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="NexFatura">
+  <!-- NexFatura — marca vetorial: monograma N geométrico -->
+  <rect width="512" height="512" rx="115" fill="#059669"/>
+  <path
+    d="M140 392 V120 H196 L316 281 V120 H372 V392 H316 L196 231 V392 Z"
+    fill="#ffffff"
+  />
+</svg>

@@ -1,0 +1,1524 @@
+<!DOCTYPE html>
+<html lang="pt-AO">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<!-- CSP: sem 'unsafe-inline' (scripts movidos para módulos), rede limitada ao manifesto OTA e tiles OSM -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob: gap:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: content:; connect-src 'self' http://127.0.0.1:8788 http://127.0.0.1:8787 https://telsioisidoro786-crypton.github.io https://tile.openstreetmap.org http://127.0.0.1:8787 https://api.frankfurter.dev https://nominatim.openstreetmap.org; object-src 'none'; frame-src 'none'; worker-src 'self' blob:; base-uri 'self'; form-action 'self';"><link rel="icon" type="image/png" href="img/icon.png">
+<link rel="apple-touch-icon" href="img/icon.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#16213e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Ponto de venda offline para Android. Venda, gerencie estoque e clientes sem internet.">
+<title>NexFatura - PDV Offline</title>
+<link rel="stylesheet" href="css/app.css">
+<!-- v5.3 — Mapa embutido (biblioteca local, sem CDN) -->
+<link rel="stylesheet" href="lib/leaflet/leaflet.css">
+</head>
+<body class="app-body">
+
+<!-- Global Error Display (development only) -->
+<div id="error-display" style="display:none; position:fixed; top:10px; left:10px; right:10px; max-height:50vh; overflow:auto; background:#09090B; color:#ff6b6b; padding:15px; border-radius:8px; z-index:99999; font-family:monospace; font-size:12px; border:2px solid #ff6b6b; box-shadow:0 4px 20px rgba(0,0,0,0.5);">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+    <strong>Erro de JavaScript</strong>
+    <button onclick="document.getElementById('error-display').style.display='none'" style="background:none; border:none; color:#ff6b6b; cursor:pointer; line-height:0;">&#10005;</button>
+  </div>
+  <pre id="error-content" style="margin:0; white-space:pre-wrap; word-break:break-all;"></pre>
+</div>
+
+<!-- Loading Indicator -->
+<div id="app-loading" style="position:fixed; top:0; left:0; width:100%; height:100%; background:#09090B; display:flex; align-items:center; justify-content:center; z-index:99998; flex-direction:column; color:white; font-family:system-ui; gap:15px;">
+  <div style="width:50px; height:50px; border:3px solid rgba(114,114,120,0.18); border-top-color:#059669; border-radius:50%; animation:spin 1s linear infinite;"></div>
+  <div style="font-size:18px; font-weight:600;">NexFatura</div>
+  <div style="font-size:13px; color:#94a3b8;" id="loading-status">A carregar...</div>
+  <style>@keyframes spin { to { transform: rotate(360deg); } }</style>
+</div>
+
+<!-- ===================== TELA DE LOGIN ESTRUTURADA v1.12 ===================== -->
+  <div id="login-screen" class="login-screen hidden" style="display: none;">
+    <div id="login-content" class="login-content">
+      <!-- Branding -->
+      <div class="login-brand">
+        <img id="login-logo" src="img/logo.png" alt="NexFatura" class="login-logo">
+        <h1 class="login-title">NexFatura</h1>
+        <p class="login-subtitle">Ponto de Venda Offline</p>
+        <span id="login-version" class="login-version"></span>
+      </div>
+
+      <!-- ETAPA 1: Seleção de Papel -->
+      <div id="login-role-section" class="login-section">
+        <h2 id="login-role-title" class="login-section-title">Como você quer entrar?</h2>
+        <p id="login-role-subtitle" class="login-section-subtitle">Selecione seu perfil de acesso</p>
+        <div id="login-role-cards" class="role-cards" role="listbox" aria-label="Perfis de acesso">
+          <!-- Cards inseridos dinamicamente por login.js -->
+        </div>
+      </div>
+
+      <!-- ETAPA 2: Seleção de Usuário -->
+      <div id="login-user-section" class="login-section hidden">
+        <div class="login-section-header">
+          <button id="login-user-back" type="button" class="btn btn-ghost btn-icon" aria-label="Voltar">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="19" y1="12" x2="5" y2="12"/>
+              <polyline points="12 19 5 12 12 5"/>
+            </svg>
+          </button>
+          <div>
+            <h2 id="login-user-title" class="login-section-title">Usuários</h2>
+            <p id="login-user-subtitle" class="login-section-subtitle">Selecione seu usuário</p>
+          </div>
+        </div>
+        <div id="login-user-list" class="user-list" role="listbox" aria-label="Lista de usuários">
+          <!-- Itens inseridos dinamicamente por login.js -->
+        </div>
+      </div>
+
+      <!-- ETAPA 3: PIN -->
+      <div id="login-pin-section" class="login-section hidden">
+        <div class="login-section-header">
+          <button id="login-pin-back" type="button" class="btn btn-ghost btn-icon" aria-label="Voltar">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="19" y1="12" x2="5" y2="12"/>
+              <polyline points="12 19 5 12 12 5"/>
+            </svg>
+          </button>
+          <div>
+            <h2 class="login-section-title">Digite seu PIN</h2>
+            <div class="pin-user-info">
+              <span id="login-pin-username" class="pin-username">Usuário</span>
+              <span id="login-pin-role-badge" class="pin-role-badge">Papel</span>
+            </div>
+          </div>
+        </div>
+        <div class="pin-form">
+          <p id="login-pin-hint" class="pin-hint hidden"></p>
+          <input id="login-pin-input" type="password" inputmode="numeric" autocomplete="off"
+                 maxlength="12" placeholder="PIN" class="input-field pin-input" aria-label="PIN">
+          <p id="login-pin-error" class="pin-error hidden"></p>
+          <button id="login-pin-submit" type="button" class="btn btn-primary btn-block btn-lg pin-submit">Entrar</button>
+          <button id="login-pin-forgot" type="button" class="btn btn-ghost btn-block pin-forgot">Esqueci o PIN</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div id="login-loading-overlay" class="loading-overlay hidden">
+      <div class="loading-spinner"></div>
+      <p id="login-loading-text" class="loading-text">A autenticar...</p>
+    </div>
+  </div>
+
+<!-- ===================== ONBOARDING / TUTORIAL ===================== -->
+  <div id="app-onboarding" class="onboarding-overlay hidden">
+    <div class="onboarding-card">
+      <div class="onboarding-slides">
+        
+        <!-- Slide 1 -->
+        <div class="onboarding-slide active" data-slide="1">
+          <div class="slide-icon">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 00-2.91-.09z"/>
+              <path d="M12 15l-3-3a22 22 0 012-3.95A12.88 12.88 0 0122 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 01-4 2z"/>
+              <path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/>
+              <path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/>
+            </svg>
+          </div>
+          <h2 data-i18n="onboarding.slide1.title">Bem-vindo ao NexFatura</h2>
+          <p data-i18n="onboarding.slide1.desc">Sua solução de Ponto de Venda 100% offline. Rápida, intuitiva e pronta para acelerar suas vendas no dia a dia.</p>
+        </div>
+
+        <!-- Slide 2 -->
+        <div class="onboarding-slide" data-slide="2">
+          <div class="slide-icon">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M16.5 9.4L7.55 4.24"/>
+              <path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/>
+              <path d="M3.3 7L12 12l8.7-5"/>
+              <path d="M12 22V12"/>
+            </svg>
+          </div>
+          <h2 data-i18n="onboarding.slide2.title">Produtos e Caixa</h2>
+          <p data-i18n="onboarding.slide2.desc">Faça a gestão completa do seu stock, controle a abertura e o fecho de caixa e mantenha a sua faturação organizada.</p>
+        </div>
+
+        <!-- Slide 3 -->
+        <div class="onboarding-slide" data-slide="3">
+          <div class="slide-icon">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+            </svg>
+          </div>
+          <h2 data-i18n="onboarding.slide3.title">Vendas & Recibos</h2>
+          <p data-i18n="onboarding.slide3.desc">Registe vendas rapidamente em Kwanza (Kz), emita talões e partilhe os seus comprovativos de forma simples e direta.</p>
+        </div>
+
+      </div>
+
+      <!-- Indicadores de Pontos (Dots) -->
+      <div class="onboarding-dots">
+        <span class="dot active" data-target="1"></span>
+        <span class="dot" data-target="2"></span>
+        <span class="dot" data-target="3"></span>
+      </div>
+
+      <!-- Botões -->
+      <div class="onboarding-actions">
+        <button type="button" id="btn-skip-onboarding" class="btn btn-ghost" data-i18n="onboarding.skip">Saltar</button>
+        <button type="button" id="btn-next-onboarding" class="btn btn-primary" data-i18n="onboarding.next">Próximo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== HEADER ===================== -->
+  <header class="app-header">
+    <div class="app-header-inner">
+      <!-- v6 — topo minimalista: só a marca à esquerda; estado e ações à direita -->
+      <div class="app-header-brand">
+        <span class="app-header-logo">
+          <img src="img/logo.svg" alt="NexFatura">
+        </span>
+        <span class="app-header-wordmark">NexFatura</span>
+      </div>
+      <div class="app-header-actions">
+        <span id="register-status-badge" class="badge badge-closed" data-i18n="header.register_closed">Caixa Fechado</span>
+        <!-- v3 — utilizador autenticado + bloqueio -->
+        <span id="header-user-chip" class="badge badge-open hidden"></span>
+        <button id="btn-lock" type="button" class="icon-btn header-lock-btn" aria-label="Bloquear aplicação">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================== MAIN CONTENT ===================== -->
+  <main class="app-main">
+
+    <!-- ---------- VIEW: PDV (Frente de Caixa) ---------- -->
+    <section id="view-pdv" class="view">
+      <div class="pdv-search-row">
+        <input id="pdv-search-input" type="text" inputmode="search" placeholder="Pesquisar por nome ou código de barras…" class="input-field pdv-search-input" autocomplete="off" data-i18n="pdv.search.placeholder">
+        <button id="pdv-scan-btn" type="button" class="icon-btn" aria-label="Ler código de barras">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 7V5a2 2 0 012-2h2"/>
+            <path d="M17 3h2a2 2 0 012 2v2"/>
+            <path d="M21 17v2a2 2 0 01-2 2h-2"/>
+            <path d="M7 21H5a2 2 0 01-2-2v-2"/>
+            <path d="M7 8l3 3 3-3"/>
+            <path d="M10 11v7"/>
+          </svg>
+        </button>
+        <button id="pdv-reprint-btn" type="button" class="icon-btn" aria-label="Reimprimir último recibo">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="6 9 6 2 18 2 18 9"/>
+            <path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/>
+            <rect x="6" y="14" width="12" height="8"/>
+          </svg>
+        </button>
+        <input id="pdv-scan-file" type="file" accept="image/*" capture="environment" class="visually-hidden">
+      </div>
+
+      <div id="pdv-category-chips" class="chip-row"></div>
+
+      <div id="pdv-product-grid" class="product-grid"></div>
+      <p id="pdv-empty-state" class="empty-hint" data-i18n="pdv.empty">Nenhum produto encontrado.</p>
+
+      <div id="pdv-cart-bar" class="cart-bar hidden">
+        <div class="cart-bar-info">
+          <span class="cart-bar-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="9" cy="21" r="1"/>
+              <circle cx="20" cy="21" r="1"/>
+              <path d="M1 1h4l2.68 13.39a2 2 0 002 1.61h9.72a2 2 0 002-1.61L23 6H6"/>
+            </svg>
+          </span>
+          <span id="pdv-cart-count" data-i18n="pdv.cart_count">0 itens</span>
+          <span class="cart-bar-sep">·</span>
+          <span id="pdv-cart-total">0,00 Kz</span>
+        </div>
+        <button id="pdv-cart-view-btn" type="button" class="btn btn-primary btn-sm" data-i18n="pdv.view_cart">VER CARRINHO</button>
+      </div>
+    </section>
+
+    <!-- ---------- VIEW: PRODUCTS (Gestão de Produtos) ---------- -->
+    <section id="view-products" class="view hidden">
+      <div class="metric-row">
+        <div class="metric-card">
+          <div class="metric-card-value" id="products-total-count">0</div>
+          <div class="metric-card-label" data-i18n="products.label">Produtos</div>
+        </div>
+        <div class="metric-card metric-card-alert">
+          <div class="metric-card-value" id="products-alert-count">0</div>
+          <div class="metric-card-label" data-i18n="products.stock_alerts">Alertas de Stock</div>
+        </div>
+      </div>
+
+      <div class="products-toolbar">
+        <input id="products-search-input" type="text" placeholder="Pesquisar produtos…" class="input-field" autocomplete="off" data-i18n="products.search.placeholder">
+        <!-- v4 — filtro: só produtos no limiar de reposição -->
+        <button id="products-restock-btn" type="button" class="btn btn-outline btn-sm" title="Mostrar apenas produtos para reposição" data-i18n="products.restock">Reposição</button>
+        <button id="products-add-btn" type="button" class="btn btn-primary btn-icon" aria-label="Adicionar produto">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"/>
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div id="products-list" class="products-list"></div>
+      <p id="products-empty-state" class="empty-hint hidden" data-i18n="products.empty">Nenhum produto encontrado.</p>
+    </section>
+
+    <!-- ---------- VIEW: REGISTER (Caixa e Movimentações) ---------- -->
+    <section id="view-register" class="view hidden">
+
+      <div id="register-closed-view" class="card">
+        <h2 class="card-title" data-i18n="register.open_title">Abertura de Caixa</h2>
+        <p class="card-subtitle" data-i18n="register.open_desc">Indique o saldo inicial (dinheiro em caixa) para começar a operar.</p>
+        <label class="field-label" for="register-opening-float-input" data-i18n="register.initial_float">Saldo Inicial (Kz)</label>
+        <input id="register-opening-float-input" type="number" min="0" step="1" inputmode="decimal" placeholder="0" class="input-field">
+        <button id="register-open-btn" type="button" class="btn btn-primary btn-block" data-i18n="register.open_btn">Abrir Caixa</button>
+      </div>
+
+      <div id="register-open-view" class="hidden">
+        <div class="card">
+          <h2 class="card-title" data-i18n="register.opened_title">Caixa Aberto</h2>
+          <div class="kv-row"><span data-i18n="register.opened_at">Abertura</span><span id="register-session-opened-at">—</span></div>
+          <div class="kv-row"><span data-i18n="register.opened_by">Aberto por</span><span id="register-session-opened-by">—</span></div>
+          <div class="kv-row"><span data-i18n="register.duration">Duração</span><span id="register-session-duration">—</span></div>
+          <div class="kv-row"><span data-i18n="register.initial_float_label">Saldo Inicial</span><span id="register-session-float">0,00 Kz</span></div>
+          <div class="kv-row"><span data-i18n="register.cash_sales">Vendas em Dinheiro</span><span id="register-session-cash-sales">0,00 Kz</span></div>
+          <div class="kv-row kv-row-strong"><span data-i18n="register.expected_in_register">Esperado em Caixa</span><span id="register-session-expected">0,00 Kz</span></div>
+        </div>
+
+        <!-- v6 — Estatísticas completas da sessão atual (administrador) -->
+        <div class="card">
+          <h2 class="card-title" data-i18n="register.session_analysis">Análise da Sessão</h2>
+          <div class="session-stats-grid">
+            <div class="stat-box">
+              <span class="stat-label" data-i18n="register.sales">Vendas</span>
+              <span class="stat-value" id="stat-sales-count">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label" data-i18n="register.total_sold">Total Vendido</span>
+              <span class="stat-value" id="stat-sales-total">0,00 Kz</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label" data-i18n="register.avg_ticket">Ticket Médio</span>
+              <span class="stat-value" id="stat-avg-ticket">0,00 Kz</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label" data-i18n="register.discounts">Descontos</span>
+              <span class="stat-value" id="stat-discounts">0,00 Kz</span>
+            </div>
+          </div>
+          <h3 class="section-heading" data-i18n="register.by_payment_method">Por método de pagamento</h3>
+          <div id="register-method-list"></div>
+        </div>
+
+        <div class="button-pair">
+          <button id="register-sangria-btn" type="button" class="btn btn-outline">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 5v14"/>
+              <path d="M19 12l-7 7-7-7"/>
+            </svg>
+            <span data-i18n="register.withdrawal">Sangria</span>
+          </button>
+          <button id="register-suprimento-btn" type="button" class="btn btn-outline">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 19V5"/>
+              <path d="M5 12l7-7 7 7"/>
+            </svg>
+            <span data-i18n="register.supply">Suprimento</span>
+          </button>
+        </div>
+
+        <h3 class="section-heading" data-i18n="register.movements">Movimentações</h3>
+        <div id="register-movements-list" class="movements-list"></div>
+
+        <button id="register-close-btn" type="button" class="btn btn-danger btn-block" data-i18n="register.close_btn">Fechar Caixa (Fecho Cego)</button>
+      </div>
+
+      <!-- v6 — Histórico de sessões fechadas (visível com caixa aberto ou fechado) -->
+      <h3 class="section-heading" data-i18n="register.history">Histórico de Sessões</h3>
+      <div id="register-history-list" class="movements-list card"></div>
+    </section>
+
+    <!-- ---------- VIEW: CUSTOMERS (Clientes e Fiado) ---------- -->
+    <section id="view-customers" class="view hidden">
+      <div class="metric-row">
+        <div class="metric-card">
+          <div class="metric-card-value" id="customers-total-count">0</div>
+          <div class="metric-card-label" data-i18n="customers.label">Clientes</div>
+        </div>
+        <div class="metric-card metric-card-alert">
+          <div class="metric-card-value" id="customers-debt-total">0,00 Kz</div>
+          <div class="metric-card-label" data-i18n="customers.debt">Dívida em Fiado</div>
+        </div>
+      </div>
+
+      <div class="products-toolbar">
+        <input id="customers-search-input" type="text" placeholder="Pesquisar clientes…" class="input-field" autocomplete="off" data-i18n="customers.search.placeholder">
+        <button id="customers-add-btn" type="button" class="btn btn-primary btn-icon" aria-label="Adicionar cliente">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"/>
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div id="customers-list" class="products-list"></div>
+      <p id="customers-empty-state" class="empty-hint hidden" data-i18n="customers.empty">Nenhum cliente encontrado. Toque em + para adicionar.</p>
+    </section>
+
+    <!-- ---------- VIEW: DELIVERIES (Entregas, v5) ---------- -->
+    <section id="view-deliveries" class="view hidden">
+      <!-- v5.3 — Mapa embutido com cache offline de tiles -->
+      <div class="card">
+        <h3 class="card-title" data-i18n="deliveries.map_title">Mapa das Entregas</h3>
+        <p class="card-subtitle" data-i18n="deliveries.map_desc">Encomendas com localização guardada. Toque num pin para abrir a entrega. Os mapas visualizados ficam em cache para consultar offline.</p>
+        <div id="deliveries-map" class="mini-map"></div>
+        <p id="deliveries-map-empty" class="empty-hint hidden" data-i18n="deliveries.map_empty">Sem entregas com localização. Use "Usar Localização Atual" no formulário da entrega.</p>
+      </div>
+
+      <div class="metric-row">
+        <div class="metric-card">
+          <div class="metric-card-value" id="deliveries-today-count">0</div>
+          <div class="metric-card-label" data-i18n="deliveries.today_orders">Encomendas hoje</div>
+        </div>
+        <div class="metric-card metric-card-alert">
+          <div class="metric-card-value" id="deliveries-pending-count">0</div>
+          <div class="metric-card-label" data-i18n="deliveries.pending_delivery">Por entregar</div>
+        </div>
+      </div>
+
+      <div class="products-toolbar">
+        <input id="deliveries-search-input" type="text" placeholder="Pesquisar entregas…" class="input-field" autocomplete="off" data-i18n="deliveries.search.placeholder">
+        <select id="deliveries-status-filter" class="input-field select-field deliveries-filter-select">
+          <option value="today" data-i18n="deliveries.filter.today">Hoje</option>
+          <option value="pending" data-i18n="deliveries.filter.pending">Pendentes</option>
+          <option value="enroute" data-i18n="deliveries.filter.enroute">Em rota</option>
+          <option value="delivered" data-i18n="deliveries.filter.delivered">Entregues</option>
+          <option value="failed" data-i18n="deliveries.filter.failed">Falhadas</option>
+          <option value="all" data-i18n="deliveries.filter.all">Todas</option>
+        </select>
+        <button id="deliveries-add-btn" type="button" class="btn btn-primary btn-icon" aria-label="Nova entrega">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"/>
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div id="deliveries-list" class="products-list"></div>
+      <p id="deliveries-empty-state" class="empty-hint hidden" data-i18n="deliveries.empty">Sem entregas neste filtro. Toque em + para registar uma encomenda.</p>
+    </section>
+
+    <!-- ---------- VIEW: PURCHASES (Compras e Fornecedores) ---------- -->
+    <section id="view-purchases" class="view hidden">
+      <div class="metric-row">
+        <div class="metric-card">
+          <div class="metric-card-value" id="purchases-month-total">0,00 Kz</div>
+          <div class="metric-card-label" data-i18n="purchases.this_month">Compras este mês</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-card-value" id="purchases-month-count">0</div>
+          <div class="metric-card-label" data-i18n="purchases.merchandise_entries">Entradas de mercadoria</div>
+        </div>
+      </div>
+
+      <div class="products-toolbar">
+        <input id="purchases-search-input" type="text" placeholder="Pesquisar compras…" class="input-field" autocomplete="off" data-i18n="purchases.search.placeholder">
+        <button id="purchases-suppliers-btn" type="button" class="btn btn-outline btn-icon" aria-label="Fornecedores">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 7h-4V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v3H4a2 2 0 0 0-2 2v11h20V9a2 2 0 0 0-2-2z"/>
+          </svg>
+        </button>
+        <button id="purchases-add-btn" type="button" class="btn btn-primary btn-icon" aria-label="Nova compra">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"/>
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div id="purchases-list" class="products-list"></div>
+      <p id="purchases-empty-state" class="empty-hint hidden" data-i18n="purchases.empty">Sem compras registadas. Toque em + para registar a entrada de mercadoria.</p>
+    </section>
+
+    <!-- ---------- VIEW: REPORTS (Relatórios) ---------- -->
+    <section id="view-reports" class="view hidden">
+      <div class="metric-row">
+        <div class="metric-card">
+          <div class="metric-card-value" id="reports-total-amount">0,00 Kz</div>
+          <div class="metric-card-label" data-i18n="reports.total_sold">Total Vendido</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-card-value" id="reports-total-orders">0</div>
+          <div class="metric-card-label" data-i18n="reports.orders">Pedidos</div>
+        </div>
+        <!-- v4 — descontos concedidos no período -->
+        <div class="metric-card metric-card-alert">
+          <div class="metric-card-value" id="reports-discount-total">0,00 Kz</div>
+          <div class="metric-card-label" data-i18n="reports.discounts">Descontos</div>
+        </div>
+      </div>
+
+      <select id="reports-period-select" class="input-field select-field">
+        <option value="today" data-i18n="reports.period.today">Hoje</option>
+        <option value="7d" data-i18n="reports.period.7d">Últimos 7 dias</option>
+        <option value="all" data-i18n="reports.period.all">Tudo</option>
+        <option value="custom" data-i18n="reports.period.custom">Personalizado</option>
+      </select>
+      <!-- v1.11 (Q1) — período personalizado: dois campos de data -->
+      <div id="reports-custom-dates" class="field-pair hidden" style="margin-top:6px">
+        <div>
+          <label class="field-label" for="reports-start-date" data-i18n="reports.from">De</label>
+          <input id="reports-start-date" type="date" class="input-field">
+        </div>
+        <div>
+          <label class="field-label" for="reports-end-date" data-i18n="reports.to">Até</label>
+          <input id="reports-end-date" type="date" class="input-field">
+        </div>
+      </div>
+
+      <!-- ---------- v5 — Gráfico de Vendas (SVG, sem bibliotecas) ---------- -->
+      <div class="card">
+        <div class="settings-printers-header">
+          <h3 class="card-title" data-i18n="reports.sales_chart">Gráfico de Vendas</h3>
+          <div class="tab-pill-row">
+            <button id="reports-chart-tab-daily" type="button" class="tab-pill tab-pill-active" data-i18n="reports.14_days">14 dias</button>
+            <button id="reports-chart-tab-weekly" type="button" class="tab-pill" data-i18n="reports.8_weeks">8 semanas</button>
+          </div>
+        </div>
+        <p class="card-subtitle" data-i18n="reports.chart_hint">Toque numa barra para ver o detalhe do dia/semana.</p>
+        <div id="reports-chart-wrap" class="chart-wrap">
+          <svg id="reports-chart-svg" preserveAspectRatio="xMidYMid meet"></svg>
+        </div>
+        <p id="reports-chart-info" class="chart-info card-subtitle"></p>
+      </div>
+
+      <!-- ---------- Repartição por Método de Pagamento ---------- -->
+      <div class="card">
+        <h3 class="card-title" data-i18n="reports.sales_by_payment">Vendas por Método de Pagamento</h3>
+        <p class="card-subtitle" data-i18n="reports.sales_by_payment_desc">Confira se o total do Multicaixa (TPA) bate certo com o extrato bancário.</p>
+        <div id="reports-payment-breakdown" class="payment-breakdown-list">
+          <div class="payment-breakdown-row" data-method="Dinheiro">
+            <span class="payment-breakdown-label"><span class="payment-breakdown-dot payment-dot-cash"></span><span data-i18n="reports.cash">Dinheiro</span></span>
+            <span class="payment-breakdown-count" id="reports-payment-cash-count">0 vendas</span>
+            <span class="payment-breakdown-amount" id="reports-payment-cash-amount">0,00 Kz</span>
+          </div>
+          <div class="payment-breakdown-row" data-method="Multicaixa (TPA)">
+            <span class="payment-breakdown-label"><span class="payment-breakdown-dot payment-dot-tpa"></span><span data-i18n="reports.tpa">Multicaixa (TPA)</span></span>
+            <span class="payment-breakdown-count" id="reports-payment-tpa-count">0 vendas</span>
+            <span class="payment-breakdown-amount" id="reports-payment-tpa-amount">0,00 Kz</span>
+          </div>
+          <div class="payment-breakdown-row" data-method="Express / Transferência">
+            <span class="payment-breakdown-label"><span class="payment-breakdown-dot payment-dot-express"></span><span data-i18n="reports.express">Express</span></span>
+            <span class="payment-breakdown-count" id="reports-payment-express-count">0 vendas</span>
+            <span class="payment-breakdown-amount" id="reports-payment-express-amount">0,00 Kz</span>
+          </div>
+          <!-- v3 — vendas fiado (não entram no caixa físico) -->
+          <div class="payment-breakdown-row" data-method="Fiado (Cliente)">
+            <span class="payment-breakdown-label"><span class="payment-breakdown-dot payment-dot-credit"></span><span data-i18n="reports.credit">Fiado (Clientes)</span></span>
+            <span class="payment-breakdown-count" id="reports-payment-fiado-count">0 vendas</span>
+            <span class="payment-breakdown-amount" id="reports-payment-fiado-amount">0,00 Kz</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ---------- v5 — Desempenho das Entregas ---------- -->
+      <div class="card">
+        <h3 class="card-title" data-i18n="reports.delivery_performance">Desempenho das Entregas</h3>
+        <p class="card-subtitle" data-i18n="reports.delivery_performance_desc">Fluxo e desempenho das entregas no período selecionado.</p>
+        <div class="kv-row kv-row-strong"><span data-i18n="reports.orders_label">Encomendas</span><span id="reports-del-total">0</span></div>
+        <div class="kv-row"><span data-i18n="reports.delivered_successfully">Entregues com sucesso</span><span id="reports-del-delivered">0</span></div>
+        <div class="kv-row"><span data-i18n="reports.failed">Falhadas</span><span id="reports-del-failed">0</span></div>
+        <div class="kv-row"><span data-i18n="reports.success_rate">Taxa de sucesso</span><span id="reports-del-success">—</span></div>
+        <div class="kv-row"><span data-i18n="reports.avg_delivery_time">Tempo médio até entregar</span><span id="reports-del-avgtime">—</span></div>
+        <div class="kv-row"><span data-i18n="reports.delivery_fees">Taxas de entrega cobradas</span><span id="reports-del-fees">0,00 Kz</span></div>
+
+        <h3 class="section-heading" data-i18n="reports.flow_by_status">Fluxo por Estado</h3>
+        <div id="reports-del-flow" class="delivery-flow-list"></div>
+
+        <h3 class="section-heading" data-i18n="reports.top_delivery_customers">Clientes com Mais Entregas</h3>
+        <div id="reports-del-top" class="abc-list"></div>
+        <p id="reports-del-empty" class="empty-hint hidden" data-i18n="reports.deliveries_empty">Sem entregas registadas neste período.</p>
+      </div>
+
+      <!-- ---------- Curva ABC (Produtos Mais Vendidos) ---------- -->
+      <div class="card">
+        <h3 class="card-title" data-i18n="reports.abc_curve">Curva ABC — Produtos Mais Vendidos</h3>
+        <div class="tab-pill-row">
+          <button type="button" id="reports-abc-tab-qty" class="tab-pill tab-pill-active" data-sort="qty" data-i18n="reports.by_quantity">Por Quantidade</button>
+          <button type="button" id="reports-abc-tab-revenue" class="tab-pill" data-sort="revenue" data-i18n="reports.by_revenue">Por Receita</button>
+        </div>
+        <div id="reports-abc-list" class="abc-list"></div>
+        <p id="reports-abc-empty" class="empty-hint hidden" data-i18n="reports.abc_empty">Sem vendas suficientes neste período.</p>
+      </div>
+
+      <div class="reports-history-header">
+        <h3 class="section-heading" data-i18n="reports.sales_history">Histórico de Vendas</h3>
+        <button id="reports-export-csv-btn" type="button" class="btn btn-outline btn-sm" data-i18n="reports.export_csv">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          Exportar CSV
+        </button>
+        <button id="reports-export-pdf-btn" type="button" class="btn btn-outline btn-sm" data-i18n="reports.export_pdf">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <path d="M9 15h1.5a1.5 1.5 0 0 0 0-3H9v6"/>
+            <path d="M14 12v6h1.5a2 2 0 0 0 2-2v-2a2 2 0 0 0-2-2z"/>
+          </svg>
+          Exportar PDF
+        </button>
+      </div>
+      <div id="reports-sales-list" class="sales-list"></div>
+      <p id="reports-empty-state" class="empty-hint hidden" data-i18n="reports.empty">Nenhuma venda neste período.</p>
+    </section>
+
+    <!-- ---------- VIEW: FISCAL (Documentos Fiscais — AGT/SAF-T AO) ----------
+         v1.14 — Painel em sincronia com o motor fiscal: documentos emitidos
+         (append-only), assinaturas RSA-PSS, cadeia de hashes (DP 312/18),
+         fila de sincronização e exportação SAF-T. Sem escritas diretas. -->
+    <section id="view-fiscal" class="view hidden">
+      <div class="metric-row">
+        <div class="metric-card">
+          <div class="metric-card-value" id="fiscal-metric-docs">0</div>
+          <div class="metric-card-label" data-i18n="fiscal.metric.docs">Documentos (exercício)</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-card-value" id="fiscal-metric-total">0,00 Kz</div>
+          <div class="metric-card-label" data-i18n="fiscal.metric.total">Total facturado</div>
+        </div>
+        <div class="metric-card metric-card-alert">
+          <div class="metric-card-value" id="fiscal-metric-pending">0</div>
+          <div class="metric-card-label" data-i18n="fiscal.metric.pending_sign">Por assinar</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title" data-i18n="fiscal.list.title">Documentos emitidos</h2>
+        <p class="card-subtitle" data-i18n="fiscal.list.subtitle">Toque num documento para ver a cadeia de hashes e a assinatura.</p>
+
+        <div class="fiscal-filters">
+          <select id="fiscal-year-select" class="input-field select-field" aria-label="Exercício"></select>
+          <select id="fiscal-type-select" class="input-field select-field" aria-label="Tipo">
+            <option value="" data-i18n="fiscal.filter.all">Todos os tipos</option>
+            <option value="FT">FT</option>
+            <option value="NC">NC</option>
+          </select>
+        </div>
+
+        <div class="fiscal-actions-row">
+          <button id="fiscal-verify-btn" type="button" class="btn btn-ghost">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="9 11 12 14 22 8"/>
+              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+            </svg>
+            <span data-i18n="fiscal.action.verify">Verificar cadeia</span>
+          </button>
+          <button id="fiscal-sign-btn" type="button" class="btn btn-ghost">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 19l7-7 3 3-7 7-3-3z"/>
+              <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/>
+            </svg>
+            <span data-i18n="fiscal.action.sign">Assinar pendentes</span>
+          </button>
+          <button id="fiscal-sync-btn" type="button" class="btn btn-ghost">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="23 4 23 10 17 10"/>
+              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+            </svg>
+            <span data-i18n="fiscal.action.sync">Sincronizar fila</span>
+          </button>
+          <button id="fiscal-saft-btn" type="button" class="btn btn-primary">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            <span data-i18n="fiscal.action.saft">Exportar SAF-T (AO)</span>
+          </button>
+        </div>
+
+        <p id="fiscal-verify-result" class="fiscal-verify-result hidden" role="status"></p>
+
+        <ul id="fiscal-list" class="fiscal-doc-list"></ul>
+        <p id="fiscal-empty" class="empty-hint hidden" data-i18n="fiscal.doc.no_docs">Sem documentos neste exercício.</p>
+
+        <div class="fiscal-sync-pills">
+          <span class="fiscal-sync-pill fiscal-sync-pending"><span data-i18n="fiscal.queue.pending">Fila pendente</span>: <b id="fiscal-sync-pending">0</b></span>
+          <span class="fiscal-sync-pill fiscal-sync-done"><span data-i18n="fiscal.queue.done">Enviados</span>: <b id="fiscal-sync-done">0</b></span>
+          <span class="fiscal-sync-pill fiscal-sync-failed"><span data-i18n="fiscal.queue.failed">Falhados</span>: <b id="fiscal-sync-failed">0</b></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- VIEW: PROFORMA (Orçamentos / Faturas Pro-forma) ----------
+         v1.14 — Documentos comerciais não fiscais: criar, listar, editar e
+         converter em venda real (que dispara a FT via motor fiscal AGT). -->
+    <section id="view-proforma" class="view hidden">
+      <div class="metric-row">
+        <div class="metric-card">
+          <div class="metric-card-value" id="proforma-metric-total">0,00 Kz</div>
+          <div class="metric-card-label" data-i18n="proforma.metric.total">Total pro-formas</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-card-value" id="proforma-metric-draft">0</div>
+          <div class="metric-card-label" data-i18n="proforma.metric.draft">Rascunhos</div>
+        </div>
+        <div class="metric-card metric-card-alert">
+          <div class="metric-card-value" id="proforma-metric-sent">0</div>
+          <div class="metric-card-label" data-i18n="proforma.metric.sent">Enviadas</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title" data-i18n="proforma.list.title">Proformas</h2>
+        <p class="card-subtitle" data-i18n="proforma.list.subtitle">Orçamentos comerciais que podem ser convertidos em venda (FT) quando aceites.</p>
+
+        <div class="fiscal-actions-row" style="margin-bottom: 10px;">
+          <button id="proforma-new-btn" type="button" class="btn btn-primary">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19"/>
+              <line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+            <span data-i18n="proforma.action.new">Nova pro-forma</span>
+          </button>
+        </div>
+
+        <table class="proforma-table">
+          <thead>
+            <tr>
+              <th data-i18n="proforma.col.number">Nº</th>
+              <th data-i18n="proforma.col.customer">Cliente</th>
+              <th data-i18n="proforma.col.date">Data</th>
+              <th data-i18n="proforma.col.total">Total</th>
+              <th data-i18n="proforma.col.valid_until">Validade</th>
+              <th data-i18n="proforma.col.status">Estado</th>
+              <th data-i18n="proforma.col.actions">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="proforma-list"></tbody>
+        </table>
+        <p id="proforma-empty" class="empty-hint hidden" data-i18n="proforma.doc.no_docs">Sem pro-formas.</p>
+      </div>
+
+      <!-- Formulário de criação/edição de pro-forma -->
+      <div id="proforma-form-wrap" class="card hidden">
+        <h2 class="card-title" id="proforma-form-title" data-i18n="proforma.action.new">Nova pro-forma</h2>
+        <form id="proforma-form">
+          <label class="field-label" for="proforma-customer-select" data-i18n="proforma.doc.customer">Cliente</label>
+          <select id="proforma-customer-select" class="input-field"></select>
+
+          <h3 class="proforma-lines-title" data-i18n="proforma.doc.lines">Linhas</h3>
+          <div id="proforma-lines-wrap"></div>
+          <button type="button" id="proforma-add-line-btn" class="btn btn-ghost" style="margin-bottom: 10px;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19"/>
+              <line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+            <span data-i18n="proforma.action.new">Adicionar linha</span>
+          </button>
+
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px;">
+            <span><strong data-i18n="proforma.doc.total">Total:</strong> <span id="proforma-total-display">0,00 Kz</span></span>
+            <span id="proforma-number-display" style="font-family: var(--font-mono); font-size: 11px; color: var(--color-text-muted);">—</span>
+          </div>
+
+          <div style="margin-top: 12px; display: flex; gap: 8px;">
+            <button type="button" id="proforma-cancel-btn" class="btn btn-ghost">Cancelar</button>
+            <button type="button" id="proforma-delete-btn" class="btn btn-danger" style="display: none;">Excluir</button>
+            <button type="submit" id="proforma-save-btn" class="btn btn-primary">Guardar</button>
+            <button type="button" id="proforma-convert-btn" class="btn btn-success" style="display: none;">Converter em venda</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ---------- VIEW: SETTINGS (Definições) ---------- -->
+    <section id="view-settings" class="view hidden">
+      <div class="card">
+        <h2 class="card-title" data-i18n="settings.appearance">Aparência</h2>
+        <p class="card-subtitle" data-i18n="settings.appearance.desc">Escolha o tema visual da aplicação.</p>
+        <div class="theme-toggle-row">
+          <label class="theme-toggle-option">
+            <input type="radio" name="settings-theme-mode" value="light">
+            <span class="theme-toggle-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span>
+            <span data-i18n="settings.theme.light">Claro</span>
+          </label>
+          <label class="theme-toggle-option">
+            <input type="radio" name="settings-theme-mode" value="dark">
+            <span class="theme-toggle-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span>
+            <span data-i18n="settings.theme.dark">Escuro</span>
+          </label>
+          <label class="theme-toggle-option">
+            <input type="radio" name="settings-theme-mode" value="system" checked>
+            <span class="theme-toggle-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg></span>
+            <span data-i18n="settings.theme.system">Sistema</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title" data-i18n="settings.language">Idioma</h2>
+        <p class="card-subtitle" data-i18n="settings.language.desc">Escolha o idioma da aplicação.</p>
+        <div class="theme-toggle-row">
+          <label class="theme-toggle-option">
+            <input type="radio" name="settings-language" value="pt-AO" checked>
+            <span class="lang-badge">PT</span>
+            <span>Português</span>
+          </label>
+          <label class="theme-toggle-option">
+            <input type="radio" name="settings-language" value="en">
+            <span class="lang-badge">EN</span>
+            <span>English</span>
+          </label>
+          <label class="theme-toggle-option">
+            <input type="radio" name="settings-language" value="fr">
+            <span class="lang-badge">FR</span>
+            <span>Français</span>
+          </label>
+          <label class="theme-toggle-option">
+            <input type="radio" name="settings-language" value="es">
+            <span class="lang-badge">ES</span>
+            <span>Español</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title" data-i18n="settings.branch">Loja/Filial</h2>
+        <p class="card-subtitle" data-i18n="settings.branch.desc">Selecione a loja ou filial corrente.</p>
+        <select id="settings-branch-select" class="input-field">
+          <option value="">Loja padrão</option>
+          <option value="loja1">Loja 1</option>
+          <option value="loja2">Loja 2</option>
+          <option value="central">Central</option>
+        </select>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title" data-i18n="settings.lowStockDefault">Limiar padrão de stock baixo</h2>
+        <p class="card-subtitle" data-i18n="settings.lowStockDefault.desc">Produtos sem limiar próprio usam este valor (0 = desativar alertas de stock baixo).</p>
+        <label class="field-label" for="settings-low-stock-default">Limiar (unidades)</label>
+        <input id="settings-low-stock-default" type="number" class="input-field" min="0" step="1" placeholder="5">
+      </div>
+
+      <div class="card">
+        <h2 class="card-title" data-i18n="settings.company">Dados da Empresa</h2>
+        <p class="card-subtitle" data-i18n="settings.company.desc">Estes dados aparecem no cabeçalho dos recibos impressos e partilhados.</p>
+        <form id="settings-company-form">
+          <label class="field-label" for="settings-company-name" data-i18n="settings.company.name">Nome da Empresa</label>
+          <input id="settings-company-name" type="text" class="input-field" placeholder="Mini-PDV" required>
+
+          <label class="field-label" for="settings-company-nif" data-i18n="settings.company.nif">NIF da Empresa</label>
+          <input id="settings-company-nif" type="text" class="input-field" placeholder="Ex.: 5417000000">
+
+          <label class="field-label" for="settings-company-address" data-i18n="settings.company.address">Endereço</label>
+          <input id="settings-company-address" type="text" class="input-field" placeholder="Ex.: Rua da Missão, Panguila, Luanda">
+
+          <label class="field-label" for="settings-company-phone" data-i18n="settings.company.phone">Telefone de Contacto</label>
+          <input id="settings-company-phone" type="tel" class="input-field" placeholder="Ex.: 923 000 000">
+
+          <label class="field-label" for="settings-control-url">Servidor de Controlo (licenças/telemetria)</label>
+          <input id="settings-control-url" type="url" class="input-field" placeholder="http://192.168.1.10:8787">
+          <p class="field-hint">Endereço do NexFatura Control. Por omissão: http://127.0.0.1:8787.</p>
+
+          <label class="field-label" data-i18n="settings.company.logo">Logótipo</label>
+          <div class="logo-upload-row">
+            <div id="settings-logo-preview-wrap" class="logo-preview-wrap hidden">
+              <img id="settings-logo-preview" class="logo-preview" alt="Logótipo da empresa">
+              <button id="settings-logo-remove-btn" type="button" class="qty-remove logo-remove-btn" aria-label="Remover logótipo">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="18" y1="6" x2="6" y2="18"/>
+                  <line x1="6" y1="6" x2="18" y2="18"/>
+                </svg>
+              </button>
+            </div>
+            <label id="settings-logo-placeholder" class="logo-placeholder">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="12" y1="5" x2="12" y2="19"/>
+                <line x1="5" y1="12" x2="19" y2="12"/>
+              </svg>
+              <input id="settings-logo-input" type="file" accept="image/*" class="visually-hidden">
+            </label>
+          </div>
+
+          <label class="field-label" for="settings-receipt-footer" data-i18n="settings.company.footer">Mensagem de Rodapé do Recibo</label>
+          <input id="settings-receipt-footer" type="text" class="input-field" placeholder="Obrigado pela preferência! Guarde este talão.">
+
+          <h3 class="section-heading" data-i18n="settings.payment">Dados para Pagamento</h3>
+          <p class="card-subtitle" data-i18n="settings.payment.desc">Aparecem no recibo quando o cliente paga por Express / Transferência.</p>
+
+          <label class="field-label" for="settings-payment-express" data-i18n="settings.payment.express">Número Express</label>
+          <input id="settings-payment-express" type="tel" class="input-field" placeholder="Ex.: 923 000 000">
+
+          <label class="field-label" for="settings-payment-bank-name" data-i18n="settings.payment.bank">Banco</label>
+          <input id="settings-payment-bank-name" type="text" class="input-field" placeholder="Ex.: BAI, BFA, BIC…">
+
+          <label class="field-label" for="settings-payment-iban" data-i18n="settings.payment.iban">IBAN</label>
+          <input id="settings-payment-iban" type="text" class="input-field" placeholder="AO06 0000 0000 0000 0000 0000 0">
+
+          <label class="field-label" for="settings-payment-account-holder" data-i18n="settings.payment.holder">Titular da Conta</label>
+          <input id="settings-payment-account-holder" type="text" class="input-field" placeholder="Nome do titular">
+
+          <h3 class="section-heading" data-i18n="settings.receipt.format">Formato do Talão</h3>
+          <div class="paper-width-row">
+            <label class="paper-width-option">
+              <input type="radio" name="settings-paper-width" value="58" checked>
+              <span>58mm <small>(32 colunas)</small></span>
+            </label>
+            <label class="paper-width-option">
+              <input type="radio" name="settings-paper-width" value="80">
+              <span>80mm <small>(48 colunas)</small></span>
+            </label>
+          </div>
+
+          <button id="settings-save-btn" type="submit" class="btn btn-primary btn-block btn-lg" data-i18n="settings.save">Guardar Definições</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title" data-i18n="backup.title">Cópia de Segurança</h2>
+        <p class="card-subtitle" data-i18n="backup.desc">A base de dados é 100% local. Exporte regularmente para não perder os dados se trocar de telefone ou se o navegador for limpo.</p>
+        <button id="settings-export-backup-btn" type="button" class="btn btn-outline btn-block" data-i18n="backup.export">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          Exportar Backup da Base de Dados
+        </button>
+
+        <!-- v3 — backup automático diário -->
+        <label class="update-auto-row"><span data-i18n="backup.auto.title">Backup automático diário (guardado no telefone)</span><input id="settings-auto-backup-toggle" type="checkbox"></label>
+        <p id="settings-auto-backup-status" class="card-subtitle"></p>
+        <p id="settings-backup-share-status" class="card-subtitle"></p>
+        <button id="settings-import-backup-btn" type="button" class="btn btn-outline btn-block" data-i18n="backup.import">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+          Importar Backup
+        </button>
+        <input id="settings-import-backup-input" type="file" accept="application/json,.json" class="visually-hidden">
+      </div>
+
+      <div class="card">
+        <h2 class="card-title" data-i18n="settings.updates">Atualizações</h2>
+        <p class="card-subtitle" data-i18n="settings.updates.current">Versão atual: <strong id="settings-current-version">1.0.0</strong></p>
+        <p id="settings-update-status" class="update-status update-status-neutral" data-i18n="settings.updates.status.pending">Verificação ainda não efetuada.</p>
+        <button id="settings-check-updates-btn" type="button" class="btn btn-outline btn-block" data-i18n="settings.updates.check">Verificar atualizações</button>
+        <label class="update-auto-row"><span data-i18n="settings.updates.auto">Verificar automaticamente ao iniciar</span><input id="settings-auto-update-toggle" type="checkbox" checked></label>
+      </div>
+
+      <!-- v1.7 — diagnóstico: log de erros persistente (suporte remoto) -->
+      <div class="card">
+        <h2 class="card-title" data-i18n="settings.diagnostics">Diagnóstico</h2>
+        <p id="settings-errorlog-status" class="card-subtitle" data-i18n="settings.diagnostics.desc">Registo local dos últimos erros da aplicação.</p>
+        <button id="settings-export-errorlog-btn" type="button" class="btn btn-outline btn-block" data-i18n="settings.diagnostics.export">Exportar registo de erros</button>
+        <button id="settings-clear-errorlog-btn" type="button" class="btn btn-ghost btn-block" data-i18n="settings.diagnostics.clear">Limpar registo de erros</button>
+      </div>
+
+  <!-- ===================== GESTÃO DE UTILIZADORES (SÓ ADMIN) ===================== -->
+  <div class="card hidden" id="settings-users-card">
+    <div class="settings-printers-header">
+      <h2 class="card-title" data-i18n="settings.users.title">Utilizadores e PINs</h2>
+      <button id="settings-add-user-btn" type="button" class="btn btn-outline btn-sm">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="12" y1="5" x2="12" y2="19"/>
+          <line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>
+        <span data-i18n="settings.users.add">Adicionar</span>
+      </button>
+      <button id="settings-reset-pin-btn" type="button" class="btn btn-outline btn-sm" style="margin-left:8px;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          <circle cx="9" cy="15" r="2"/>
+        </svg>
+        <span data-i18n="settings.users.reset_pin">Reset PIN</span>
+      </button>
+    </div>
+    <p class="card-subtitle" data-i18n="settings.users.desc">Administrador tem acesso total. Caixista opera apenas a venda e os clientes.</p>
+    <div id="settings-users-list" class="printers-list"></div>
+        <p id="settings-users-empty" class="empty-hint hidden" data-i18n="settings.users.empty">Sem utilizadores.</p>
+  </div>
+
+  <div class="card">
+    <div class="settings-printers-header">
+      <h2 class="card-title" data-i18n="settings.printers.title">Impressoras</h2>
+          <button id="settings-add-printer-btn" type="button" class="btn btn-outline btn-sm">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19"/>
+              <line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+            <span data-i18n="settings.printers.add">Adicionar</span>
+          </button>
+        </div>
+        <p class="card-subtitle" data-i18n="settings.printers.desc">Ligue impressoras térmicas por Bluetooth ou USB para imprimir recibos diretamente.</p>
+        <div id="settings-printers-list" class="printers-list"></div>
+        <p id="settings-printers-empty" class="empty-hint hidden" data-i18n="settings.printers.empty">Nenhuma impressora adicionada.</p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ===================== BOTTOM TAB BAR ===================== -->
+  <nav class="tab-bar">
+    <button type="button" class="tab-btn" data-view="pdv">
+      <span class="tab-icon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="9" cy="21" r="1"/>
+          <circle cx="20" cy="21" r="1"/>
+          <path d="M1 1h4l2.68 13.39a2 2 0 002 1.61h9.72a2 2 0 002-1.61L23 6H6"/>
+        </svg>
+      </span>
+      <span class="tab-label" data-i18n="nav.pdv">Caixa</span>
+    </button>
+    <button type="button" class="tab-btn" data-view="products">
+      <span class="tab-icon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/>
+          <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+          <line x1="12" y1="22.08" x2="12" y2="12"/>
+        </svg>
+      </span>
+      <span class="tab-label" data-i18n="nav.products">Produtos</span>
+      <!-- v1.9 (F3) — badge de produtos abaixo do stock mínimo -->
+      <span class="tab-badge" id="products-stock-badge" hidden></span>
+    </button>
+    <button type="button" class="tab-btn" data-view="customers">
+      <span class="tab-icon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+          <circle cx="9" cy="7" r="4"/>
+          <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+          <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+        </svg>
+      </span>
+      <span class="tab-label" data-i18n="nav.customers">Clientes</span>
+    </button>
+    <!-- v5 — Entregas (domicílio) -->
+    <button type="button" class="tab-btn" data-view="deliveries">
+      <span class="tab-icon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+          <circle cx="12" cy="10" r="3"/>
+        </svg>
+      </span>
+      <span class="tab-label" data-i18n="nav.deliveries">Entregas</span>
+    </button>
+    <!-- v6 — Submenu «Mais»: Caixa Físico, Relatórios, Compras e Definições.
+         Os itens mantêm .tab-btn + data-view, logo continuam ligados ao
+         router (app.js) e às permissões de perfil (auth.js) como antes. -->
+    <div class="tab-more-wrap">
+      <button type="button" id="tab-more-btn" class="tab-btn tab-btn-more" aria-haspopup="true" aria-expanded="false" aria-controls="tab-submenu">
+        <span class="tab-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" stroke="none">
+            <circle cx="5" cy="5" r="2.2"/>
+            <circle cx="12" cy="5" r="2.2"/>
+            <circle cx="19" cy="5" r="2.2"/>
+            <circle cx="5" cy="12" r="2.2"/>
+            <circle cx="12" cy="12" r="2.2"/>
+            <circle cx="19" cy="12" r="2.2"/>
+          </svg>
+        </span>
+        <span class="tab-label" data-i18n="nav.more">Mais</span>
+      </button>
+      <div id="tab-submenu" class="tab-submenu" role="menu" aria-label="Áreas adicionais">
+        <button type="button" class="tab-btn submenu-item" role="menuitem" data-view="register">
+          <span class="tab-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="5" width="20" height="14" rx="2"/>
+              <line x1="2" y1="10" x2="22" y2="10"/>
+              <circle cx="12" cy="15" r="2"/>
+            </svg>
+          </span>
+          <span class="tab-label" data-i18n="nav.register">Caixa Físico</span>
+        </button>
+        <button type="button" class="tab-btn submenu-item" role="menuitem" data-view="reports">
+          <span class="tab-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="20" x2="18" y2="10"/>
+              <line x1="12" y1="20" x2="12" y2="4"/>
+              <line x1="6" y1="20" x2="6" y2="14"/>
+            </svg>
+          </span>
+          <span class="tab-label" data-i18n="nav.reports">Relatórios</span>
+        </button>
+        <!-- v4 — Compras e Fornecedores (só administrador) -->
+        <button type="button" class="tab-btn submenu-item" role="menuitem" data-view="purchases">
+          <span class="tab-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="1" y="3" width="15" height="13"/>
+              <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/>
+              <circle cx="5.5" cy="18.5" r="2.5"/>
+              <circle cx="18.5" cy="18.5" r="2.5"/>
+            </svg>
+          </span>
+          <span class="tab-label" data-i18n="nav.purchases">Compras</span>
+        </button>
+        <!-- v1.14 — Proforma / Orçamento: admin + lojista -->
+        <button type="button" class="tab-btn submenu-item" role="menuitem" data-view="proforma">
+          <span class="tab-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/>
+              <polyline points="13 2 13 9 20 9"/>
+            </svg>
+          </span>
+          <span class="tab-label" data-i18n="nav.proforma">Proformas</span>
+        </button>
+        <!-- v1.14 — Documentos Fiscais (AGT/SAF-T): admin + lojista -->
+        <button type="button" class="tab-btn submenu-item" role="menuitem" data-view="fiscal">
+          <span class="tab-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+              <line x1="16" y1="13" x2="8" y2="13"/>
+              <line x1="16" y1="17" x2="8" y2="17"/>
+              <polyline points="10 9 9 9 8 9"/>
+            </svg>
+          </span>
+          <span class="tab-label" data-i18n="nav.fiscal">Documentos Fiscais</span>
+        </button>
+        <button type="button" class="tab-btn submenu-item" role="menuitem" data-view="settings">
+          <span class="tab-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/>
+            </svg>
+          </span>
+          <span class="tab-label" data-i18n="nav.settings">Definições</span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ===================== CHECKOUT BOTTOM SHEET ===================== -->
+  <div id="pdv-cart-sheet" class="sheet-overlay hidden">
+    <div class="sheet-panel">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <h2 data-i18n="pdv.cart">Carrinho</h2>
+        <button id="pdv-cart-close-btn" type="button" class="icon-btn" aria-label="Fechar">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+
+      <div id="pdv-cart-items" class="sheet-scroll"></div>
+      <p id="pdv-cart-empty-msg" class="empty-hint hidden" data-i18n="pdv.cart_empty">O carrinho está vazio.</p>
+
+      <div class="sheet-form">
+        <label class="field-label" for="pdv-discount-input" data-i18n="pdv.discount">Desconto da venda</label>
+        <!-- v4 — desconto em valor (Kz) ou percentagem (%) -->
+        <div class="input-with-button">
+          <input id="pdv-discount-input" type="number" min="0" step="1" inputmode="decimal" placeholder="0" class="input-field">
+          <select id="pdv-discount-type" class="select-field">
+            <option value="amount">Kz</option>
+            <option value="percent">%</option>
+          </select>
+        </div>
+
+        <label class="field-label" for="pdv-payment-method" data-i18n="pdv.payment_method">Método de Pagamento</label>
+        <select id="pdv-payment-method" class="input-field select-field">
+          <option value="Dinheiro" data-i18n="pdv.pay_method.cash">Dinheiro</option>
+          <option value="Multicaixa (TPA)" data-i18n="pdv.pay_method.card">Multicaixa (TPA)</option>
+          <option value="Express / Transferência" data-i18n="pdv.pay_method.express">Express / Transferência</option>
+          <option value="Fiado (Cliente)" data-i18n="pdv.pay_method.credit">Fiado (Conta do Cliente)</option>
+        </select>
+
+        <!-- v1.6 — cliente da venda fiado -->
+        <div id="pdv-customer-row" class="hidden">
+          <label class="field-label" data-i18n="pdv.customer">Cliente</label>
+          <div class="input-with-button">
+            <span id="pdv-customer-name" class="customer-chip-display" data-i18n="pdv.customer_placeholder">Toque em «Escolher» para selecionar o cliente.</span>
+            <button id="pdv-customer-choose-btn" type="button" class="btn btn-outline btn-sm" data-i18n="pdv.choose_customer">Escolher</button>
+          </div>
+        </div>
+
+        <!-- v1.6 — criar entrega a domicílio a partir desta venda -->
+        <label id="pdv-delivery-row" class="pdv-delivery-row">
+          <input id="pdv-delivery-check" type="checkbox">
+          <span data-i18n="pdv.create_delivery">Criar entrega a domicílio desta venda</span>
+        </label>
+
+        <div id="pdv-change-row">
+          <label class="field-label" for="pdv-cash-received" data-i18n="pdv.amount_received">Valor Recebido (Kz)</label>
+          <input id="pdv-cash-received" type="number" min="0" step="1" inputmode="decimal" placeholder="0" class="input-field">
+          <div class="kv-row kv-row-strong">
+            <span data-i18n="pdv.change">Troco</span>
+            <span id="pdv-change-display">0,00 Kz</span>
+          </div>
+        </div>
+
+        <div class="kv-row"><span data-i18n="pdv.subtotal">Subtotal</span><span id="pdv-subtotal-display">0,00 Kz</span></div>
+        <div class="kv-row kv-row-strong"><span data-i18n="pdv.total">Total</span><span id="pdv-grandtotal-display">0,00 Kz</span></div>
+
+        <button id="pdv-proforma-btn" type="button" class="btn btn-ghost btn-block btn-lg" data-i18n="pdv.proforma">Guardar como Pro-forma</button><button id="pdv-finalize-btn" type="button" class="btn btn-primary btn-block btn-lg" data-i18n="pdv.pay">Finalizar Venda</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== LIVE CAMERA SCANNER MODAL ===================== -->
+  <div id="pdv-scanner-modal" class="modal-overlay hidden">
+    <div class="scanner-box">
+      <div class="modal-box-header">
+        <h2 data-i18n="scanner.title">Ler Código de Barras</h2>
+        <button id="pdv-scanner-close-btn" type="button" class="icon-btn" aria-label="Fechar">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <div id="pdv-scanner-region" class="scanner-region"></div>
+      <p class="scanner-hint" data-i18n="scanner.hint">Aponte a câmera para o código de barras do produto.</p>
+      <button id="pdv-scanner-photo-fallback-btn" type="button" class="btn btn-ghost btn-block" data-i18n="scanner.photo_fallback">Ou tirar uma fotografia</button>
+    </div>
+  </div>
+
+  <!-- ===================== RECEIPT MODAL ===================== -->
+  <div id="pdv-receipt-modal" class="modal-overlay hidden">
+    <div class="receipt-box">
+      <img id="pdv-receipt-logo" class="receipt-logo hidden" alt="Logótipo da empresa">
+      <pre id="pdv-receipt-content" class="receipt-content"></pre>
+      <button id="pdv-print-btn" type="button" class="btn btn-outline btn-block" data-i18n="pdv.print_receipt">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="6 9 6 2 18 2 18 9"/>
+          <path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/>
+          <rect x="6" y="14" width="12" height="8"/>
+        </svg>
+        Imprimir Recibo
+      </button>
+      <button id="pdv-whatsapp-btn" type="button" class="btn btn-whatsapp btn-block" data-i18n="pdv.send_whatsapp">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z"/>
+        </svg>
+        Enviar via WhatsApp
+      </button>
+      <button id="pdv-new-sale-btn" type="button" class="btn btn-primary btn-block" data-i18n="pdv.new_sale">Nova Venda</button>
+      <button id="pdv-receipt-close-btn" type="button" class="btn btn-ghost btn-block" data-i18n="pdv.close">Fechar</button>
+    </div>
+  </div>
+
+  <!-- ===================== PRODUCT MODAL ===================== -->
+  <div id="product-modal" class="modal-overlay hidden">
+    <div class="modal-box">
+      <div class="modal-box-header">
+        <h2 id="product-modal-title" data-i18n="products.modal.new">Novo Produto</h2>
+        <button id="product-modal-close-btn" type="button" class="icon-btn" aria-label="Fechar">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <form id="product-form" class="modal-form">
+        <label class="field-label" for="product-field-name" data-i18n="products.field.name">Nome</label>
+        <input id="product-field-name" type="text" class="input-field" required>
+
+        <label class="field-label" for="product-field-barcode" data-i18n="products.field.barcode">Código de Barras</label>
+        <div class="input-with-button">
+          <input id="product-field-barcode" type="text" class="input-field" required>
+          <button id="product-generate-barcode-btn" type="button" class="btn btn-outline btn-sm" title="Gerar código">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="4" y1="9" x2="20" y2="9"/>
+              <line x1="4" y1="15" x2="20" y2="15"/>
+              <line x1="10" y1="3" x2="8" y2="21"/>
+              <line x1="16" y1="3" x2="14" y2="21"/>
+            </svg>
+          </button>
+          <button id="product-scan-barcode-btn" type="button" class="btn btn-outline btn-sm" title="Ler código de barras">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14.5 4h-5L7 7H4a2 2 0 00-2 2v9a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2h-3l-2.5-3z"/>
+              <circle cx="12" cy="13" r="3"/>
+            </svg>
+          </button>
+        </div>
+        <div class="barcode-preview-wrap">
+          <svg id="product-barcode-preview"></svg>
+        </div>
+
+        <label class="field-label" for="product-field-category" data-i18n="products.field.category">Categoria</label>
+        <div class="input-with-button">
+          <select id="product-field-category" class="input-field select-field"></select>
+          <!-- v1.11 (Q2) — renomear a categoria selecionada -->
+          <button id="product-rename-category-btn" type="button" class="btn btn-outline btn-sm" title="Renomear categoria seleccionada">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          </button>
+        </div>
+        <input id="product-field-new-category" type="text" placeholder="Ou criar nova categoria…" class="input-field">
+
+        <label class="field-label" for="product-field-price" data-i18n="products.field.price">Preço (Kz)</label>
+        <input id="product-field-price" type="number" min="0" step="1" inputmode="decimal" class="input-field" required>
+
+        <div class="field-pair">
+          <div>
+            <label class="field-label" for="product-field-stock" data-i18n="products.field.stock">Quantidade em Stock</label>
+            <input id="product-field-stock" type="number" min="0" step="1" inputmode="numeric" class="input-field">
+          </div>
+          <div>
+            <label class="field-label" for="product-field-minstock" data-i18n="products.field.min_stock">Stock Mínimo</label>
+            <input id="product-field-minstock" type="number" min="0" step="1" inputmode="numeric" class="input-field">
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block btn-lg" data-i18n="products.save">Guardar Produto</button>
+        <button id="product-print-label-btn" type="button" class="btn btn-outline btn-block" data-i18n="products.print_label">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="6 9 6 2 18 2 18 9"/>
+            <path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/>
+            <rect x="6" y="14" width="12" height="8"/>
+          </svg>
+          Imprimir Etiqueta
+        </button>
+        <button id="product-modal-delete-btn" type="button" class="btn btn-danger btn-block hidden" data-i18n="products.delete">Eliminar Produto</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- v1.10 (F2) — HISTÓRICO DE MOVIMENTOS DE STOCK -->
+  <div id="product-history-modal" class="modal-overlay hidden">
+    <div class="modal-box">
+      <div class="modal-box-header">
+        <h2 id="product-history-title" data-i18n="products.history.title">Histórico de Stock</h2>
+        <button id="product-history-close-btn" type="button" class="icon-btn" aria-label="Fechar">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <div id="product-history-list" class="detail-items" style="max-height:360px;overflow-y:auto"></div>
+      <div id="product-history-empty" class="empty-state hidden" style="padding:12px 0" data-i18n="products.history.empty">Sem movimentos registados ainda.</div>
+    </div>
+  </div>
+
+  <!-- ================================================================ -->
+  <!-- NOVO: PRODUCT SCANNER MODAL (Dedicado para Cadastro de Produtos) -->
+  <!-- ================================================================ -->
+  <div id="product-scanner-modal" class="modal-overlay hidden">
+    <div class="scanner-box">
+      <div class="modal-box-header">
+        <h2 data-i18n="scanner.title">Ler Código de Barras</h2>
+        <button id="product-scanner-close-btn" type="button" class="icon-btn" aria-label="Fechar">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <div id="product-scanner-region" class="scanner-region"></div>
+      <p class="scanner-hint" data-i18n="scanner.hint">Aponte a câmera para o código de barras do produto.</p>
+      <div class="scanner-actions">
+        <button id="product-scanner-photo-btn" type="button" class="btn btn-ghost btn-block" data-i18n="scanner.gallery">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:6px;">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+            <circle cx="9" cy="9" r="2"/>
+            <path d="M21 15l-3.086-3.086a2 2 0 00-2.828 0L6 21"/>
+          </svg>
+          Escolher da Galeria
+        </button>
+        <button id="product-scanner-flash-btn" type="button" class="btn btn-outline btn-sm" title="Ligar/Desligar Lanterna" data-i18n="scanner.flash">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:6px;">
+            <path d="M18 6c0 2-2 2-2 4v10a2 2 0 01-2 2h-4a2 2 0 01-2-2V10c0-2-2-2-2-4V2h12z"/>
+            <line x1="6" y1="6" x2="18" y2="6"/>
+            <line x1="12" y1="12" x2="12" y2="12"/>
+          </svg>
+          Lanterna
+        </button>
+      </div>
+      <input id="product-scanner-file" type="file" accept="image/*" class="visually-hidden">
+    </div>
+  </div>
+
+  <!-- ===================== REGISTER MOVEMENT MODAL ===================== -->
+  <div id="register-movement-modal" class="modal-overlay hidden">
+    <div class="modal-box">
+      <div class="modal-box-header">
+        <h2 id="register-movement-title">Sangria</h2>
+        <button id="register-movement-close-btn" type="button" class="icon-btn" aria-label="Fechar">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <form id="register-movement-form" class="modal-form">
+        <label class="field-label" for="register-movement-amount" data-i18n="register.movement.amount">Valor (Kz)</label>
+        <input id="register-movement-amount" type="number" min="0" step="1" inputmode="decimal" class="input-field" required>
+
+        <label class="field-label" for="register-movement-reason" data-i18n="register.movement.reason">Motivo</label>
+        <input id="register-movement-reason" type="text" class="input-field" required>
+
+        <button type="submit" class="btn btn-primary btn-block btn-lg" data-i18n="register.movement.submit">Registar</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== REGISTER CLOSE (FECHO CEGO) MODAL ===================== -->
+  <div id="register-close-modal" class="modal-overlay hidden">
+    <div class="modal-box">
+      <div class="modal-box-header">
+        <h2 data-i18n="register.close.title">Fecho Cego de Caixa</h2>
+      </div>
+      <div class="modal-form">
+        <p class="card-subtitle" data-i18n="register.close.desc">Conte o dinheiro físico em caixa e indique o valor total abaixo. O valor esperado só será revelado após a contagem.</p>
+        <div class="kv-row"><span data-i18n="register.close.expected">Valor Esperado</span><span id="register-close-expected-display">0,00 Kz</span></div>
+
+        <label class="field-label" for="register-close-actual-input" data-i18n="register.close.counted">Valor Contado (Kz)</label>
+        <input id="register-close-actual-input" type="number" min="0" step="1" inputmode="decimal" class="input-field">
+
+        <div id="register-close-diff-row" class="kv-row kv-row-strong hidden">
+          <span data-i18n="register.close.diff">Diferença</span>
+          <span id="register-close-diff-display" class="close-diff-display">—</span>
+        </div>
+
+        <button id="register-close-confirm-btn" type="button" class="btn btn-danger btn-block btn-lg" data-i18n="register.close.confirm">Confirmar Fecho</button>
+        <button id="register-close-cancel-btn" type="button" class="btn btn-ghost btn-block" data-i18n="register.close.cancel">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== v3: RELATÓRIO Z (FECHO DE CAIXA) ===================== -->
+  <div id="z-report-modal" class="modal-overlay hidden">
+    <div class="receipt-box">
+      <div class="modal-box-header">
+        <h2 data-i18n="reports.z_report.title">Relatório Z — Fecho de Caixa</h2>
+      </div>
+      <pre id="z-report-content" class="receipt-content"></pre>
+      <button id="z-report-print-btn" type="button" class="btn btn-outline btn-block" data-i18n="reports.z_report.print">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="6 9 6 2 18 2 18 9"/>
+          <path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/>
+          <rect x="6" y="14" width="12" height="8"/>
+        </svg>
+        Imprimir Relatório Z
+      </button>
+      <button id="z-report-close-btn" type="button" class="btn btn-primary btn-block" data-i18n="reports.z_report.close">Fechar</button>
+    </div>
+  </div>
+
+  <!-- ===================== ADD PRINTER MODAL ===================== -->
+  <div id="printer-add-modal" class="modal-overlay hidden">
+    <div class="modal-box">
+      <div class="modal-box-header">
+        <h2 data-i18n="settings.printers.add_title">Adicionar Impressora</h2>
+        <button id="printer-add-modal-close-btn" type="button" class="icon-btn" aria-label="Fechar">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+
+      <div id="printer-add-choose-step" class="modal-form">
+        <p class="card-subtitle" data-i18n="settings.printers.choose_type">Escolha o tipo de ligação da impressora.</p>
+        <button id="printer-add-choose-bluetooth" type="button" class="btn btn-outline btn-block btn-lg">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="6 7 18 19 12 2 12 22 6 5 18 17"/>
+          </svg>
+          Bluetooth
+        </button>
+        <button id="printer-add-choose-usb" type="button" class="btn btn-outline btn-block btn-lg">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2v20"/>
+            <path d="M5 7l7-5 7 5"/>
+            <path d="M5 17l7 5 7-5"/>
+          </svg>
+          USB
+        </button>
+        <button id="printer-add-choose-escpos" type="button" class="btn btn-outline btn-block btn-lg">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/>
+          </svg>
+          Térmica (ESC/POS)
+        </button>
+      </div>
+
+      <div id="printer-add-scanning-step" class="modal-form hidden">
+        <p class="scanning-hint" data-i18n="settings.printers.scanning">A procurar dispositivos…</p>
+      </div>
+
+      <div id="printer-add-devices-step" class="modal-form hidden">
+        <p class="card-subtitle" data-i18n="settings.printers.select_device">Selecione o dispositivo:</p>
+        <div id="printer-add-devices-list" class="devices-list"></div>
+      </div>
+
+      <div id="printer-add-name-step" class="modal-form hidden">
+        <label class="field-label" for="printer-add-name-input" data-i18n="settings.printers.name">Nome da Impressora</label>
+        <input id="printer-add-name-input" type="text" class="input-field" placeholder="Ex.: Impressora do Balcão">
+        <button id="printer-add-name-confirm-btn" type="button" class="btn btn-primary btn-block btn-lg" data-i18n="settings.printers.save">Guardar Impressora</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== SALE DETAIL / CANCEL MODAL ===================== -->
+  <div id="reports-sale-modal" class="modal-overlay hidden">
+    <div class="modal-box">
+      <div class="modal-box-header">
+        <h2 data-i18n="reports.sale_detail.title">Detalhe da Venda</h2>
+        <button id="reports-sale-modal-close-btn" type="button" class="icon-btn" aria-label="Fechar">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <div id="reports-sale-modal-content" class="modal-form"></div>
+      <div class="modal-form">
+        <button id="reports-sale-modal-return-btn" type="button" class="btn btn-outline btn-block" data-i18n="reports.sale_detail.return">Devolver Itens</button>
+        <button id="reports-sale-modal-cancel-btn" type="button" class="btn btn-danger btn-block" data-i18n="reports.sale_detail.cancel">Cancelar / Estornar Venda</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== FISCAL DOC DETAIL MODAL (v1.14) ===================== -->
+  <div id="fiscal-doc-modal" class="modal-overlay hidden">
+    <div class="modal-box fiscal-doc-modal-box">
+      <div class="modal-box-header">
+        <h2 data-i18n="fiscal.doc.detail_title">Detalhe do documento</h2>
+        <button id="fiscal-doc-close-btn" type="button" class="icon-btn" aria-label="Fechar">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <div id="fiscal-doc-body" class="fiscal-doc-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- ===================== TOASTS ===================== -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- ===================== SCRIPTS ===================== -->
+<!-- ===================== SCRIPTS ===================== -->
+  <script src="cordova-shim.js"></script>
+  <!-- Vendor libraries (não bundled - cache separado) -->
+  <script src="js/vendor/dexie.min.js"></script>
+  <script src="js/vendor/zxing.min.js"></script>
+  <script src="js/JsBarcode.all.min.js"></script>
+  <!-- Offline Map (carregado separadamente para evitar tree-shaking do Rollup) -->
+  <script src="js/offline-map.js"></script>
+  <!-- App Bundle (tudo em um arquivo) -->
+  <script src="dist/app.bundle.js"></script>
+  <!-- Leaflet (carregado sob demanda via import dinâmico em offline-map.js) -->
+  <!-- <script src="lib/leaflet/leaflet.js"></script> -->
+</body>
+</html>

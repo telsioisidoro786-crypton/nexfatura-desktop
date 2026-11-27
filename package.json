@@ -1,0 +1,56 @@
+{
+  "name": "nexfatura-desktop",
+  "productName": "NexFatura",
+  "version": "1.18.0",
+  "description": "NexFatura PDV para Windows — Ponto de Venda Offline com licenciamento, impressora térmica USB e leitor de códigos de barras",
+  "main": "electron/main.js",
+  "author": "NexFatura Team",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "dist": "electron-builder --win --x64",
+    "pack": "electron-builder --dir",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8",
+    "electron-updater": "^6.3.9"
+  },
+  "build": {
+    "appId": "com.nexfatura.desktop",
+    "productName": "NexFatura",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**/*",
+      "www/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        { "target": "nsis", "arch": ["x64"] }
+      ],
+      "icon": "build/icon.ico",
+      "requestedExecutionLevel": "asInvoker"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "NexFatura",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "telsioisidoro786-crypton",
+        "repo": "nexfatura-desktop"
+      }
+    ]
+  }
+}
