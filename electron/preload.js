@@ -46,13 +46,24 @@ contextBridge.exposeInMainWorld('Desktop', {
     ipcRenderer.send('nexfatura:notificar', titulo, corpo);
   },
 
+  // v1.18 — sincronização USB (pasta Download/NexFatura)
+  gravarFicheiroSync: function (nome, conteudo) {
+    return ipcRenderer.invoke('nexfatura:sync-gravar', nome, conteudo);
+  },
+  lerFicheiroSync: function (caminho) {
+    return ipcRenderer.invoke('nexfatura:sync-ler', caminho);
+  },
+  listarFicheirosSync: function () {
+    return ipcRenderer.invoke('nexfatura:sync-listar');
+  },
+
   abrirPainelControl: function () {
     // O painel administrativo é área separada; por omissão não é mostrado no PDV.
     return false;
   },
 
   versao: function () {
-    return '1.18.0';
+    return '1.19.0';
   },
 
   plataforma: function () {

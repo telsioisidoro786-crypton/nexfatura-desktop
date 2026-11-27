@@ -26,6 +26,7 @@ import './cloud-sync.js';
 // 1e-b. v1.18 — Licenciamento e telemetria (NexFatura Control)
 import './activation.js';
 import './telemetry.js';
+import './sync.js';
 
 // 1f. Câmbio (Frankfurter API) — taxas de moeda com cache offline
 import './fx.js';
@@ -139,7 +140,10 @@ if (typeof window !== 'undefined') {
   // v1.18 — Exige licença ativa; só depois inicia a telemetria.
   if (window.Activation) {
     window.Activation.init().then(function (ativo) {
-      if (ativo && window.Telemetry) window.Telemetry.init();
+      if (ativo) {
+        if (window.Telemetry) window.Telemetry.init();
+        if (window.Sync) window.Sync.init();
+      }
     });
   }
 

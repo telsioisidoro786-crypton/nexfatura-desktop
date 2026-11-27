@@ -139,6 +139,40 @@ ipcMain.on('nexfatura:notificar', (_event, titulo, corpo) => {
 });
 
 // ---------------------------------------------------------------------------
+// v1.18 — Sincronização USB:ficheiros .enc em Download/NexFatura
+// ---------------------------------------------------------------------------
+const PASTA_SYNC = path.join(app.getPath('downloads'), 'NexFatura');
+
+function garantirPastaSync() {
+  if (!fs.existsSync(PASTA_SYNC)) fs.mkdirSync(PASTA_SYNC, { recursive: true });
+  return PASTA_SYNC;
+}
+
+ipcMain.handle('nexfatura:sync-gravar', async (_event, nome, conteudo) => {
+  garantirPastaSync();
+  const seguro = path.basename(String(nome || 'sync.enc'));
+  if (!seguro.endsWith('.enc')) throw new Error('Nome de ficheiro inválido.');
+  const destino = path.join(PASTA_SYNC, seguro);
+  fs.writeFileSync(destino, String(conteudo || ''), 'utf8');
+  return { ok: true, caminho: destino };
+});
+
+ipcMain.handle('nexfatura:sync-ler', async (_event, caminho) => {
+  const alvo = path.isAbsolute(String(caminho || ''))
+    ? path.normalize(String(caminho))
+    : path.join(garantirPastaSync(), path.basename(String(caminho || '')));
+  if (!fs.existsSync(alvo)) throw new Error('Ficheiro não encontrado.');
+  return fs.readFileSync(alvo, 'utf8');
+});
+
+ipcMain.handle('nexfatura:sync-listar', async () => {
+  garantirPastaSync();
+  return fs.readdirSync(PASTA_SYNC)
+    .filter((f) => f.toLowerCase().endsWith('.enc'))
+    .map((f) => ({ nome: f, caminho: path.join(PASTA_SYNC, f) }));
+});
+
+// ---------------------------------------------------------------------------
 // Ciclo de vida
 // ---------------------------------------------------------------------------
 app.whenReady().then(async () => {

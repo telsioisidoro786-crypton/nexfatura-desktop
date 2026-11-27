@@ -137,6 +137,22 @@
       });
     if (els.importBackupInput)
       els.importBackupInput.addEventListener('change', onImportBackupFileSelected);
+
+    // v1.18 — sincronização de empresa (mesma licença) entre APK e desktop.
+    els.syncNowBtn = document.getElementById('settings-sync-now-btn');
+    els.syncStatus = document.getElementById('settings-sync-status');
+    els.syncExportUsb = document.getElementById('settings-sync-export-usb-btn');
+    els.syncImportUsb = document.getElementById('settings-sync-import-usb-btn');
+    els.syncUsbInput = document.getElementById('settings-sync-usb-input');
+    if (els.syncNowBtn) els.syncNowBtn.addEventListener('click', onSyncNow);
+    if (els.syncExportUsb) els.syncExportUsb.addEventListener('click', onSyncExportUsb);
+    if (els.syncImportUsb)
+      els.syncImportUsb.addEventListener('click', function () {
+        els.syncUsbInput.click();
+      });
+    if (els.syncUsbInput)
+      els.syncUsbInput.addEventListener('change', onSyncImportUsb);
+
     if (els.updateCheckBtn)
       els.updateCheckBtn.addEventListener('click', function () {
         App.checkForUpdates(true).catch(function () {});
@@ -1290,6 +1306,60 @@
         Settings.applyTheme('system');
       });
   };
+
+  // -------------------------------------------------------------------------
+  // v1.18 — Sincronização Celular + Desktop (mesma licença)
+  // -------------------------------------------------------------------------
+  function statusSync(texto, tipo) {
+    if (els.syncStatus) {
+      els.syncStatus.textContent = texto;
+      els.syncStatus.style.color = tipo === 'erro' ? 'var(--danger, #ef4444)' : 'var(--success, #22c55e)';
+    }
+    if (tipo) App.toast(texto, tipo === 'erro' ? 'error' : 'success');
+  }
+
+  function onSyncNow() {
+    if (!window.Sync) return statusSync('Módulo de sincronização indisponível.', 'erro');
+    statusSync('A sincronizar…');
+    window.Sync.sincronizar()
+      .then(function (r) {
+        var p = r.pull && r.pull.mudancas ? r.pull.mudancas : 0;
+        statusSync(
+          'Sincronizado. ' + p + ' registo(s) importado(s)' +
+            (r.pull && r.pull.de ? ' de ' + r.pull.de : '') + '.',
+          'ok'
+        );
+      })
+      .catch(function (e) {
+        statusSync((e && e.message) || 'Falha ao sincronizar.', 'erro');
+      });
+  }
+
+  function onSyncExportUsb() {
+    if (!window.Sync) return statusSync('Módulo de sincronização indisponível.', 'erro');
+    statusSync('A preparar ficheiro cifrado…');
+    window.Sync.exportarParaUSB()
+      .then(function (r) {
+        statusSync('Ficheiro ' + r.nome + ' guardado (' + r.destino + ').', 'ok');
+      })
+      .catch(function (e) {
+        statusSync((e && e.message) || 'Falha ao exportar.', 'erro');
+      });
+  }
+
+  function onSyncImportUsb(e) {
+    var file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file || !window.Sync) return;
+    statusSync('A importar ficheiro cifrado…');
+    window.Sync.importarDeUSB(file)
+      .then(function (r) {
+        statusSync('Importado: ' + r.inseridos + ' novo(s), ' + r.ignorados + ' já existente(s).', 'ok');
+      })
+      .catch(function (err) {
+        statusSync((err && err.message) || 'Falha ao importar o ficheiro.', 'erro');
+      });
+  }
 
   // Expor para auth.js / login.js
   Settings.showPinRecoveryModal = showPinRecoveryModal;

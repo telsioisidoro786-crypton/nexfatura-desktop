@@ -45,6 +45,15 @@ node sync-bundle.js
 npm run dist
 ```
 
+## Sincronização Celular + Desktop (v1.19)
+
+O celular (APK) e o desktop usam a **mesma licença** e a mesma chave de cifra (PIN do admin). Na tela **Definições → Sincronizar Celular + Desktop**:
+
+- **Sincronizar pela Internet**: envia e recebe um snapshot cifrado via `nexfatura-control`.
+- **Exportar/Importar USB (.enc)**: grava/ler ficheiros cifrados em `Download/NexFatura/` (ponte Electron) ou transfere o `.enc` no celular.
+
+Os documentos fiscais nunca são alterados (append-only); só são importados os que faltam.
+
 ## Auto-update
 
 O `electron-updater` verifica releases no repositório GitHub `nexfatura-desktop`.

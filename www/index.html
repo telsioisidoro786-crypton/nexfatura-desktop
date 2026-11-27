@@ -912,7 +912,22 @@
           </svg>
           Importar Backup
         </button>
-        <input id="settings-import-backup-input" type="file" accept="application/json,.json" class="visually-hidden">
+        <input id="settings-import-backup-input" type="file" accept="application/json,.json,.enc" class="visually-hidden">
+      </div>
+
+      <!-- v1.18 — Sincronização Celular + Desktop -->
+      <div class="card">
+        <h2 class="card-title">Sincronizar Celular + Desktop</h2>
+        <p class="card-subtitle">Os dois dispositivos usam a mesma licença. Os dados são cifrados antes de saírem do aparelho.</p>
+        <button id="settings-sync-now-btn" type="button" class="btn btn-primary btn-block">
+          Sincronizar pela Internet
+        </button>
+        <p id="settings-sync-status" class="card-subtitle"></p>
+        <div class="row" style="gap:8px;margin-top:8px">
+          <button id="settings-sync-export-usb-btn" type="button" class="btn btn-outline btn-sm">Exportar para USB (.enc)</button>
+          <button id="settings-sync-import-usb-btn" type="button" class="btn btn-outline btn-sm">Importar de USB (.enc)</button>
+        </div>
+        <input id="settings-sync-usb-input" type="file" accept=".enc,application/octet-stream" class="visually-hidden">
       </div>
 
       <div class="card">
