@@ -73,7 +73,7 @@ contextBridge.exposeInMainWorld('Desktop', {
   },
 
   versao: function () {
-    return '1.21.0';
+    return '1.21.2';
   },
 
   plataforma: function () {
