@@ -142,6 +142,17 @@
     return await signJwt({ alg: JWT_ALG, typ: 'JWT' }, payload);
   }
 
+  /** v1.21.3 — devolve o payload da sessão (para restaurar utilizador após reload). */
+  async function getSessionPayload() {
+    try {
+      var token = localStorage.getItem(JWT_TOKEN_KEY);
+      if (!token) return null;
+      return await verifyJwt(token);
+    } catch (_) {
+      return null;
+    }
+  }
+
   /** Verifica se o token JWT da sessão é válido. Chamado em cada navegação. */
   async function verifySessionToken() {
     try {
@@ -1143,6 +1154,7 @@
   Auth.startSessionTimeout = startSessionTimeout;
   Auth.stopSessionTimeout = stopSessionTimeout;
   Auth.verifySessionToken = verifySessionToken;
+  Auth.getSessionPayload = getSessionPayload;
 
   window.Auth = Auth;
 })(window);

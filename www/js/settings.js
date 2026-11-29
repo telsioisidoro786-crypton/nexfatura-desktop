@@ -155,6 +155,31 @@
 
     if (els.updateCheckBtn)
       els.updateCheckBtn.addEventListener('click', function () {
+        // v1.21.3 — no desktop a atualização é do próprio .exe (GitHub Releases),
+        // não o OTA de APK. No telemóvel continua a ser App.checkForUpdates().
+        if (window.Desktop && typeof window.Desktop.verificarAtualizacoes === 'function') {
+          window.Desktop.verificarAtualizacoes()
+            .then(function (r) {
+              if (!r || !r.ok) {
+                App.toast('Não foi possível verificar atualizações: ' + (r && r.erro ? r.erro : 'erro desconhecido'), 'error');
+                return;
+              }
+              if (r.atualizacao) {
+                App.toast('Nova versão disponível (' + r.versao + '). Vai ser descarregada.', 'info');
+                if (window.Desktop && window.Desktop.descarregarAtualizacao) {
+                  window.Desktop.descarregarAtualizacao().catch(function (e) {
+                    App.toast('Falha ao descarregar: ' + (e && e.message ? e.message : 'erro'), 'error');
+                  });
+                }
+              } else {
+                App.toast('Está na versão mais recente.', 'success');
+              }
+            })
+            .catch(function (e) {
+              App.toast('Não foi possível verificar atualizações: ' + (e && e.message ? e.message : e), 'error');
+            });
+          return;
+        }
         App.checkForUpdates(true).catch(function () {});
       });
     if (els.autoUpdateToggle)

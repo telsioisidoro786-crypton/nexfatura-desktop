@@ -134,8 +134,51 @@ ipcMain.handle('nexfatura:listar-impressoras', async () => {
   return [];
 });
 
+// Notificações com identidade própria (em vez de "electron.app.NexFatura").
+app.setAppUserModelId('NexFatura.PDV');
+
 ipcMain.on('nexfatura:notificar', (_event, titulo, corpo) => {
-  if (Notification.isSupported()) new Notification({ title: titulo, body: corpo }).show();
+  if (!Notification.isSupported()) return;
+  var icone = path.join(__dirname, '..', 'build', 'icon.ico');
+  var n = new Notification({
+    title: titulo || 'NexFatura',
+    body: corpo || '',
+    icon: fs.existsSync(icone) ? icone : undefined,
+    appId: 'NexFatura.PDV',
+    silent: false,
+  });
+  n.show();
+});
+
+/** v1.21.3 — descarregar e instalar a atualização当用户 confirma. */
+ipcMain.handle('nexfatura:download-update', async () => {
+  try {
+    // Garante que há uma verificação recente antes de descarregar.
+    if (!autoUpdater.updateInfoAndProvider || !autoUpdater.updateInfoAndProvider.updateInfo) {
+      await autoUpdater.checkForUpdates();
+    }
+    if (!autoUpdater.updateInfoAndProvider || !autoUpdater.updateInfoAndProvider.updateInfo) {
+      return { ok: false, erro: 'Não há uma atualização disponível para descarregar.' };
+    }
+    await autoUpdater.downloadUpdate();
+    autoUpdater.quitAndInstall(false, true);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, erro: (e && e.message) || String(e) };
+  }
+});
+
+/** v1.21.3 — verificação manual de atualizações (botão nas Definições). */
+ipcMain.handle('nexfatura:check-updates', async () => {
+  try {
+    const resultado = await autoUpdater.checkForUpdates();
+    if (!resultado || !resultado.updateInfo) return { ok: true, atualizacao: false };
+    const atual = app.getVersion();
+    const nova = resultado.updateInfo.version;
+    return { ok: true, atualizacao: nova !== atual, versao: nova };
+  } catch (e) {
+    return { ok: false, erro: (e && e.message) || String(e) };
+  }
 });
 
 // ---------------------------------------------------------------------------

@@ -27,8 +27,8 @@ var App = {
   ],
   updateConfig: {
     manifestUrl: 'https://telsioisidoro786-crypton.github.io/nexfatura-updates/update.json',
-    version: '1.21.0',
-    versionCode: 12100,
+    version: '1.21.4',
+    versionCode: 12104,
     checkIntervalMs: 24 * 60 * 60 * 1000,
     otaPublicKey: '6WMGAW44RVcmarZqLfbGN/Ee6WQsA5YENvyxL4MxfXw=',
   },
@@ -1381,6 +1381,33 @@ export function boot() {
       if (window.setLoadingStatus) window.setLoadingStatus('A aplicar configurações...');
 
       var chain = Promise.resolve();
+
+      // v1.21.3 — restaurar sessão após reload/auto-update SEM voltar ao login.
+      // O JWT está no localStorage; a chave AES de criptografia está em
+      // sessionStorage (vive só nesta sessão do app).
+      chain = chain.then(function () {
+        return Promise.all([
+          window.Auth && window.Auth.getSessionPayload
+            ? window.Auth.getSessionPayload()
+            : Promise.resolve(null),
+          window.CryptoNexFatura && window.CryptoNexFatura.restoreFromSession
+            ? window.CryptoNexFatura.restoreFromSession()
+            : Promise.resolve(false),
+        ]).then(function (r) {
+          var payload = r[0];
+          if (payload && payload.sub != null && !window.App.state.currentUser) {
+            window.App.state.currentUser = {
+              id: payload.sub,
+              username: payload.username,
+              role: payload.role,
+              branchId: payload.branchId || null,
+            };
+            console.log('[App] sessão restaurada:', payload.username);
+          }
+        }).catch(function (e) {
+          console.warn('[App] falha ao restaurar sessão:', e && e.message);
+        });
+      });
 
       // Aplicar tema salvo
       if (window.Settings && typeof window.Settings.applySavedTheme === 'function') {

@@ -80,11 +80,14 @@
       },
       pinKeyMaterial,
       { name: 'AES-GCM', length: 256 },
-      false, // não extraível
+      // v1.21.3 — extraível para poder guardar em sessionStorage e sobreviver
+      // a reload/auto-update sem pedir PIN outra vez (nunca vai ao servidor).
+      true,
       ['encrypt', 'decrypt']
     );
 
     _initialized = true;
+    CryptoNexFatura.saveSessionKey();
     return true;
   };
 
@@ -161,6 +164,41 @@
     _masterKey = null;
     _initialized = false;
     localStorage.removeItem('nexfatura_crypto_salt');
+    try { sessionStorage.removeItem('nexfatura_session_key'); } catch (_) {}
+  };
+
+  // -----------------------------------------------------------------------
+  // v1.21.3 — sobreviver a reload/auto-update sem pedir PIN outra vez.
+  // A chave master é guardada em sessionStorage (vive sóesta tab/sessão e
+  // é apagada ao fechar o app). Nunca vai para localStorage nem ao servidor.
+  // -----------------------------------------------------------------------
+  var SESSION_KEY = 'nexfatura_session_key';
+
+  CryptoNexFatura.saveSessionKey = function () {
+    if (!_masterKey || !_salt) return;
+    try {
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify({
+        raw: btoa(String.fromCharCode.apply(null, new Uint8Array(_salt))),
+        key: btoa(String.fromCharCode.apply(null, new Uint8Array(_masterKey))),
+      }));
+    } catch (_) {}
+  };
+
+  CryptoNexFatura.restoreFromSession = async function () {
+    try {
+      var txt = sessionStorage.getItem(SESSION_KEY);
+      if (!txt) return false;
+      var obj = JSON.parse(txt);
+      var raw = Uint8Array.from(atob(obj.raw), function (c) { return c.charCodeAt(0); });
+      var key = Uint8Array.from(atob(obj.key), function (c) { return c.charCodeAt(0); });
+      if (!raw.length || !key.length) return false;
+      _salt = raw.buffer;
+      _masterKey = await crypto.subtle.importKey('raw', key.buffer, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+      _initialized = true;
+      return true;
+    } catch (_) {
+      return false;
+    }
   };
 
   // -----------------------------------------------------------------------

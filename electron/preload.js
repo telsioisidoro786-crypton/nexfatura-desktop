@@ -46,6 +46,14 @@ contextBridge.exposeInMainWorld('Desktop', {
     ipcRenderer.send('nexfatura:notificar', titulo, corpo);
   },
 
+  // v1.21.3 — verificação de atualizações do próprio .exe (GitHub Releases).
+  verificarAtualizacoes: function () {
+    return ipcRenderer.invoke('nexfatura:check-updates');
+  },
+  descarregarAtualizacao: function () {
+    return ipcRenderer.invoke('nexfatura:download-update');
+  },
+
   // v1.21 — leitor de código de barras USB HID (sincronizado com o sistema)
   onBarcode: function (callback) {
     return ipcRenderer.on('nexfatura:barcode', function (_e, code) {
@@ -73,7 +81,7 @@ contextBridge.exposeInMainWorld('Desktop', {
   },
 
   versao: function () {
-    return '1.21.2';
+    return '1.21.4';
   },
 
   plataforma: function () {
