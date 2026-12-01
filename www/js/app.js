@@ -27,8 +27,8 @@ var App = {
   ],
   updateConfig: {
     manifestUrl: 'https://telsioisidoro786-crypton.github.io/nexfatura-updates/update.json',
-    version: '1.21.4',
-    versionCode: 12104,
+    version: '1.22.0',
+    versionCode: 12200,
     checkIntervalMs: 24 * 60 * 60 * 1000,
     otaPublicKey: '6WMGAW44RVcmarZqLfbGN/Ee6WQsA5YENvyxL4MxfXw=',
   },
@@ -1075,7 +1075,7 @@ App.createVirtualList = function (container, items, renderItem, options) {
 // ================================================================
 // TAB BAR — SUBMENU "MAIS"
 // ================================================================
-App.MORE_TAB_VIEWS = ['register', 'reports', 'purchases', 'fiscal', 'proforma', 'settings'];
+App.MORE_TAB_VIEWS = ['register', 'reports', 'expenses', 'purchases', 'fiscal', 'proforma', 'settings'];
 
 function closeTabSubmenu() {
   var menu = document.getElementById('tab-submenu');
@@ -1192,6 +1192,7 @@ App.navigate = function (viewName) {
   if (viewName === 'deliveries' && window.Deliveries) window.Deliveries.onShow();
   if (viewName === 'reports' && window.Reports) window.Reports.onShow();
   if (viewName === 'fiscal' && window.FiscalUI) window.FiscalUI.onShow();
+  if (viewName === 'expenses' && window.ExpensesUI) window.ExpensesUI.refresh();
   if (viewName === 'proforma' && window.ProformaUI) window.ProformaUI.onShow();
   if (viewName === 'settings' && window.Settings) window.Settings.onShow();
 

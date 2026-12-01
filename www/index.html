@@ -585,6 +585,45 @@
       <p id="reports-empty-state" class="empty-hint hidden" data-i18n="reports.empty">Nenhuma venda neste período.</p>
     </section>
 
+    <!-- ---------- VIEW: DESPESAS (v1.22) ---------- -->
+    <section id="view-expenses" class="view hidden">
+      <div class="view-header">
+        <h1 class="view-title">Despesas</h1>
+        <p class="view-subtitle">Registe renda, salários, água, luz, internet e outras despesas para apurar o lucro real.</p>
+      </div>
+      <div class="card">
+        <h2 class="card-title">Nova despesa</h2>
+        <div class="grid-2">
+          <label class="field-label">Categoria
+            <select id="expense-category" class="input-field select-field"></select>
+          </label>
+          <label class="field-label">Valor (Kz)
+            <input id="expense-amount" type="text" class="input-field" inputmode="decimal" placeholder="0,00">
+          </label>
+          <label class="field-label">Descrição
+            <input id="expense-description" type="text" class="input-field" placeholder="Ex.: Renda de Novembro">
+          </label>
+          <label class="field-label">Pagamento
+            <select id="expense-payment" class="input-field select-field">
+              <option value="Dinheiro">Dinheiro</option>
+              <option value="Multicaixa (TPA)">Multicaixa (TPA)</option>
+              <option value="Express / Transferência">Express / Transferência</option>
+            </select>
+          </label>
+        </div>
+        <button id="expense-add-btn" type="button" class="btn btn-primary" style="margin-top:12px">Adicionar despesa</button>
+      </div>
+      <div class="card">
+        <h2 class="card-title">Resumo do mês</h2>
+        <p id="expense-month-total" class="card-subtitle">—</p>
+        <div id="expense-by-category" class="sales-list"></div>
+      </div>
+      <div class="card">
+        <h2 class="card-title">Histórico</h2>
+        <div id="expense-list" class="sales-list"></div>
+      </div>
+    </section>
+
     <!-- ---------- VIEW: FISCAL (Documentos Fiscais — AGT/SAF-T AO) ----------
          v1.14 — Painel em sincronia com o motor fiscal: documentos emitidos
          (append-only), assinaturas RSA-PSS, cadeia de hashes (DP 312/18),
@@ -1073,6 +1112,14 @@
           </span>
           <span class="tab-label" data-i18n="nav.reports">Relatórios</span>
         </button>
+        <button type="button" class="tab-btn submenu-item" role="menuitem" data-view="expenses">
+          <span class="tab-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="6" width="20" height="12" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/>
+            </svg>
+          </span>
+          <span class="tab-label">Despesas</span>
+        </button>
         <!-- v4 — Compras e Fornecedores (só administrador) -->
         <button type="button" class="tab-btn submenu-item" role="menuitem" data-view="purchases">
           <span class="tab-icon">
@@ -1155,7 +1202,31 @@
           <option value="Multicaixa (TPA)" data-i18n="pdv.pay_method.card">Multicaixa (TPA)</option>
           <option value="Express / Transferência" data-i18n="pdv.pay_method.express">Express / Transferência</option>
           <option value="Fiado (Cliente)" data-i18n="pdv.pay_method.credit">Fiado (Conta do Cliente)</option>
+          <option value="Misto">Misto (dividir pagamento)</option>
         </select>
+
+        <!-- v1.22 — pagamento misto (split) -->
+        <div id="pdv-split-row" class="hidden" style="margin-top:10px;padding:10px;border:1px solid var(--border, #ccc);border-radius:8px;">
+          <div class="split-line">
+            <select id="pdv-split-method-a" class="input-field select-field">
+              <option value="Dinheiro">Dinheiro</option>
+              <option value="Multicaixa (TPA)">Multicaixa (TPA)</option>
+              <option value="Express / Transferência">Express / Transferência</option>
+              <option value="Fiado (Cliente)">Fiado (Cliente)</option>
+            </select>
+            <input id="pdv-split-amount-a" type="text" class="input-field" placeholder="Valor A (Kz)">
+          </div>
+          <div class="split-line" style="margin-top:6px">
+            <select id="pdv-split-method-b" class="input-field select-field">
+              <option value="Multicaixa (TPA)">Multicaixa (TPA)</option>
+              <option value="Dinheiro">Dinheiro</option>
+              <option value="Express / Transferência">Express / Transferência</option>
+              <option value="Fiado (Cliente)">Fiado (Cliente)</option>
+            </select>
+            <input id="pdv-split-amount-b" type="text" class="input-field" placeholder="Valor B (Kz)">
+          </div>
+          <p id="pdv-split-hint" class="card-subtitle" style="margin:6px 0 0"></p>
+        </div>
 
         <!-- v1.6 — cliente da venda fiado -->
         <div id="pdv-customer-row" class="hidden">

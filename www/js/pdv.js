@@ -82,6 +82,13 @@
     // v4 — tipo de desconto da venda: valor absoluto (Kz) ou percentagem (%)
     els.discountType = document.getElementById('pdv-discount-type');
     els.paymentMethod = document.getElementById('pdv-payment-method');
+    // v1.22 — pagamento misto
+    els.splitRow = document.getElementById('pdv-split-row');
+    els.splitMethodA = document.getElementById('pdv-split-method-a');
+    els.splitAmountA = document.getElementById('pdv-split-amount-a');
+    els.splitMethodB = document.getElementById('pdv-split-method-b');
+    els.splitAmountB = document.getElementById('pdv-split-amount-b');
+    els.splitHint = document.getElementById('pdv-split-hint');
     els.cashReceived = document.getElementById('pdv-cash-received');
     els.changeRow = document.getElementById('pdv-change-row');
     els.changeDisplay = document.getElementById('pdv-change-display');
@@ -150,6 +157,8 @@
       els.discountType.addEventListener('change', renderCartTotals);
     }
     if (els.paymentMethod) els.paymentMethod.addEventListener('change', onPaymentMethodChange);
+    if (els.splitAmountA) els.splitAmountA.addEventListener('input', updateSplitHint);
+    if (els.splitAmountB) els.splitAmountB.addEventListener('input', updateSplitHint);
     if (els.cashReceived) els.cashReceived.addEventListener('input', renderCartTotals);
     if (els.finalizeBtn) els.finalizeBtn.addEventListener('click', requestFinalize);
     if (els.proformaBtn) els.proformaBtn.addEventListener('click', saveAsProforma);
@@ -831,6 +840,11 @@
   function onPaymentMethodChange() {
     var isCash = els.paymentMethod.value === 'Dinheiro';
     var isCredit = els.paymentMethod.value === 'Fiado (Cliente)';
+    var isSplit = els.paymentMethod.value === 'Misto';
+    if (els.splitRow) {
+      els.splitRow.classList.toggle('hidden', !isSplit);
+      if (isSplit) updateSplitHint();
+    }
     els.changeRow.classList.toggle('hidden', !isCash);
     if (!isCash) els.cashReceived.value = '';
     if (els.customerRow) {
@@ -843,6 +857,19 @@
       }
     }
     renderCartTotals();
+  }
+
+  /** v1.22 — mostra a soma das parcelas vs. total da venda. */
+  function updateSplitHint() {
+    if (!els.splitHint || !els.splitAmountA || !els.splitAmountB) return;
+    var a = App.parseCurrencyInput(els.splitAmountA.value);
+    var b = App.parseCurrencyInput(els.splitAmountB.value);
+    var total = (totalsCache && totalsCache.total != null) ? totalsCache.total : 0;
+    var diff = Math.round((a + b - total) * 100) / 100;
+    els.splitHint.textContent = diff === 0
+      ? 'Parcelas conferem com o total.'
+      : 'Diferença: ' + App.formatKz(Math.abs(diff)) + (diff > 0 ? ' a mais' : ' em falta') + '.';
+    els.splitHint.style.color = diff === 0 ? 'var(--success, #22c55e)' : 'var(--danger, #ef4444)';
   }
 
   /** v3 — abre o seletor de clientes para a venda fiado. */
@@ -864,6 +891,8 @@
 
   // v7 — limita o spam de avisos quando o desconto % é reduzido a 100%.
   var lastPercentClampToast = 0;
+  // v1.22 — último total calculado (para validar pagamento misto).
+  var totalsCache = null;
 
   function renderCartTotals() {
     var subtotal = cartSubtotal();
@@ -890,6 +919,7 @@
     }
     var discount = t.discount;
     var total = t.total;
+    totalsCache = { subtotal: subtotal, discount: discount, total: total };
 
     els.subtotalDisplay.textContent = App.formatKz(subtotal);
     els.grandTotalDisplay.textContent = App.formatKz(total);
@@ -1185,6 +1215,42 @@
 
     var paymentMethod = els.paymentMethod.value;
 
+    // v1.22 — pagamento misto: valida as duas parcelas antes de gravar.
+    var splitPayments = null;
+    if (paymentMethod === 'Misto') {
+      var pa = App.parseCurrencyInput(els.splitAmountA && els.splitAmountA.value);
+      var pb = App.parseCurrencyInput(els.splitAmountB && els.splitAmountB.value);
+      if (pa <= 0 || pb <= 0) {
+        App.toast('Indique os valores das duas parcelas do pagamento misto.', 'error');
+        unlock();
+        return;
+      }
+      var soma = window.PdvCore.round2(pa + pb);
+      if (Math.abs(soma - grandTotal) > 0.005) {
+        App.toast('As parcelas não somam o total da venda (' + App.formatKz(grandTotal) + ').', 'error');
+        unlock();
+        return;
+      }
+      splitPayments = [
+        { method: els.splitMethodA.value, amount: pa },
+        { method: els.splitMethodB.value, amount: pb },
+      ];
+      // Se uma das parcelas for fiado, exige cliente.
+      if (splitPayments.some(function (p) { return p.method === 'Fiado (Cliente)'; }) && !pendingFiadoCustomer) {
+        window.Customers.pickCustomer().then(function (customer) {
+          if (!customer) {
+            App.toast(App.t('pdv.credit.customer_required'), 'error');
+            unlock();
+            return;
+          }
+          pendingFiadoCustomer = customer;
+          renderCustomerChip();
+          startSale(pendingDeliveryData);
+        }).catch(function () { unlock(); });
+        return;
+      }
+    }
+
     // v3 — Venda fiado exige cliente. Se ainda não foi escolhido, abre o seletor
     // e retoma automaticamente a finalização depois da escolha (o botão continua
     // travado até concluir, evitando seletores duplicados).
@@ -1210,6 +1276,7 @@
 
     var cashReceived = 0;
     var change = 0;
+    var splitPayments = null;
     if (paymentMethod === 'Dinheiro') {
       cashReceived = App.parseCurrencyInput(els.cashReceived.value);
       if (cashReceived < grandTotal) {
@@ -1218,6 +1285,25 @@
         return;
       }
       change = cashReceived - grandTotal;
+    } else if (paymentMethod === 'Misto') {
+      var a = App.parseCurrencyInput(els.splitAmountA.value);
+      var b = App.parseCurrencyInput(els.splitAmountB.value);
+      var soma = Math.round((a + b) * 100) / 100;
+      if (a <= 0 || b <= 0 || Math.abs(soma - grandTotal) > 0.01) {
+        App.toast('Pagamento misto: as parcelas devem somar ' + App.formatKz(grandTotal) + '.', 'error');
+        unlock();
+        return;
+      }
+      splitPayments = [
+        { method: els.splitMethodA.value, amount: a },
+        { method: els.splitMethodB.value, amount: b },
+      ];
+      // Se uma parcela for em dinheiro, regista o valor recebido para o troco.
+      var parcelaDinheiro = splitPayments.find(function (p) { return p.method === 'Dinheiro'; });
+      if (parcelaDinheiro) {
+        cashReceived = parcelaDinheiro.amount;
+        change = 0;
+      }
     }
 
     var saleItems = App.state.cart.map(function (i) {
@@ -1314,6 +1400,8 @@
                   deliveryFee: deliveryFee,
                   total: grandTotal,
                   paymentMethod: paymentMethod,
+                  // v1.22 — detalhe do pagamento misto (compatível com vendas antigas).
+                  payments: splitPayments,
                   cashReceived: cashReceived,
                   change: change,
                   status: 'completed',
@@ -1325,15 +1413,22 @@
                 };
                 return window.db.sales.add(sale).then(function (saleId) {
                   sale.id = saleId;
-                  // v3 — venda fiado regista o débito na conta-corrente do cliente.
+                  // v3/v1.22 — regista o débito na conta-corrente do cliente.
+                  // No pagamento misto, só a parcela fiada entra como dívida.
+                  var creditAmount =
+                    paymentMethod === 'Misto' && splitPayments
+                      ? splitPayments.reduce(function (s, p) {
+                          return s + (p.method === 'Fiado (Cliente)' ? p.amount : 0);
+                        }, 0)
+                      : (paymentMethod === 'Fiado (Cliente)' ? grandTotal : 0);
                   var creditPromise =
-                    paymentMethod === 'Fiado (Cliente)' && pendingFiadoCustomer
+                    creditAmount > 0 && pendingFiadoCustomer
                       ? window.db.creditTx.add({
                           customerId: pendingFiadoCustomer.id,
                           saleId: saleId,
                           type: 'debit',
-                          amount: grandTotal, // v1.7 — o cliente deve também a taxa de entrega
-                          note: '',
+                          amount: window.PdvCore.round2(creditAmount),
+                          note: paymentMethod === 'Misto' ? 'Pagamento misto — parcela fiada' : '',
                           receiptNumber: receiptNumber,
                           userName: userName,
                           createdAt: new Date().toISOString(),
@@ -1542,6 +1637,12 @@
     if (sale.deliveryFee > 0) lines.push('Taxa de entrega: ' + App.formatKz(sale.deliveryFee));
     lines.push('TOTAL: ' + App.formatKz(sale.total));
     lines.push('Pagamento: ' + sale.paymentMethod);
+    // v1.22 — detalhe das parcelas no pagamento misto.
+    if (sale.paymentMethod === 'Misto' && Array.isArray(sale.payments)) {
+      sale.payments.forEach(function (p) {
+        lines.push('  ' + p.method + ': ' + App.formatKz(p.amount));
+      });
+    }
     if (sale.paymentMethod === 'Dinheiro') {
       lines.push('Valor recebido: ' + App.formatKz(sale.cashReceived));
       lines.push('Troco: ' + App.formatKz(sale.change));

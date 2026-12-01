@@ -125,6 +125,12 @@
     geocodeCache: '++id, &key, lat, lon, displayName, fetchedAt',
   });
 
+  // v1.22 — Despesas operacionais (renda, salários, água, luz, internet…).
+  // Complementa as compras (entradas de stock): permite calcular lucro real.
+  db.version(15).stores({
+    expenses: '++id, category, createdAt, amount, paymentMethod, userId',
+  });
+
   // v1.14 — Blindagem de escrita (db-guard.js): hooks creating/updating em
   // TODAS as tabelas recusam proto-chaves (__proto__/constructor/prototype),
   // NaN/Infinity e strings acima do teto (64 KB; settings/printers 3 MB para
