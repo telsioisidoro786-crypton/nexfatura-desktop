@@ -1094,6 +1094,9 @@
       });
   }
 
+  // v1.25 — reutilizado pelo ecrã de etiquetas em série.
+  Products.printLabels = printLabelsForProduct;
+
   window.Products = Products;
   // -----------------------------------------------------------------------
   // v1.10 (F2) — Histórico de movimentos de stock do produto

@@ -19,7 +19,7 @@
     sync: { endpoint: null, token: null }, // null = offline puro (fila cresce)
     software: {
       productID: 'NexFatura::MiniPDV',
-      productVersion: '1.24.0', // sincronizado com config.xml / package.json
+      productVersion: '1.25.0', // sincronizado com config.xml / package.json
       validationNumber: '',
     },
   };

@@ -24,12 +24,13 @@ var App = {
     'proforma',
     'reports',
     'expenses',
+    'labels',
     'settings',
   ],
   updateConfig: {
     manifestUrl: 'https://telsioisidoro786-crypton.github.io/nexfatura-updates/update.json',
-    version: '1.24.0',
-    versionCode: 12400,
+    version: '1.25.0',
+    versionCode: 12500,
     checkIntervalMs: 24 * 60 * 60 * 1000,
     otaPublicKey: '6WMGAW44RVcmarZqLfbGN/Ee6WQsA5YENvyxL4MxfXw=',
   },
@@ -1076,7 +1077,7 @@ App.createVirtualList = function (container, items, renderItem, options) {
 // ================================================================
 // TAB BAR — SUBMENU "MAIS"
 // ================================================================
-App.MORE_TAB_VIEWS = ['register', 'reports', 'expenses', 'purchases', 'fiscal', 'proforma', 'settings'];
+App.MORE_TAB_VIEWS = ['register', 'reports', 'expenses', 'labels', 'purchases', 'fiscal', 'proforma', 'settings'];
 
 function closeTabSubmenu() {
   var menu = document.getElementById('tab-submenu');
@@ -1194,6 +1195,7 @@ App.navigate = function (viewName) {
   if (viewName === 'reports' && window.Reports) window.Reports.onShow();
   if (viewName === 'fiscal' && window.FiscalUI) window.FiscalUI.onShow();
   if (viewName === 'expenses' && window.ExpensesUI) window.ExpensesUI.refresh();
+  if (viewName === 'labels' && window.Labels) window.Labels.onShow();
   if (viewName === 'proforma' && window.ProformaUI) window.ProformaUI.onShow();
   if (viewName === 'settings' && window.Settings) window.Settings.onShow();
 

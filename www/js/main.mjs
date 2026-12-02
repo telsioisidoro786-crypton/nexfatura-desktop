@@ -35,6 +35,7 @@ import './multicaixa.js';
 import './batches.js';
 import './recurring.js';
 import './stock-alerts.js';
+import './labels.js';
 
 // 1f. Câmbio (Frankfurter API) — taxas de moeda com cache offline
 import './fx.js';
