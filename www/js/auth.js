@@ -182,6 +182,7 @@
       .trim();
     if (r === 'admin' || r === 'administrador') return 'admin';
     if (r === 'lojista' || r === 'gestor' || r === 'gerente') return 'lojista';
+    if (r === 'contabilista' || r === 'contabilidade' || r === 'auditor') return 'contabilista';
     return 'caixista';
   }
 
@@ -229,6 +230,8 @@
       // settings apenas para perfil próprio
     ],
     caixista: ['pdv', 'customers', 'deliveries'],
+    // v1.24 — contabilista: só leitura/exportação, nunca fatura nem mexe em caixa.
+    contabilista: ['reports', 'fiscal', 'expenses'],
   };
 
   /**
@@ -504,7 +507,8 @@
 
   function getRoleLabel(role) {
     var r = normalizeRole(role);
-    return r === 'admin' ? 'Administrador' : r === 'lojista' ? 'Lojista' : 'Caixista';
+    return r === 'admin' ? 'Administrador' : r === 'lojista' ? 'Lojista'
+      : r === 'contabilista' ? 'Contabilista' : 'Caixista';
   }
 
   // -----------------------------------------------------------------------
@@ -776,6 +780,7 @@
     admin: 'settings',
     lojista: 'products',
     caixista: 'pdv',
+    contabilista: 'reports',
   };
 
   function renderHeaderChip() {
@@ -992,6 +997,7 @@
           '<select id="user-form-role" class="input-field select-field">' +
           '<option value="caixista">Caixista (Operador de Caixa)</option>' +
           '<option value="lojista">Lojista (Gerente da Loja)</option>' +
+          '<option value="contabilista">Contabilista (Só leitura/SAF-T)</option>' +
           (isAdmin() ? '<option value="admin">Administrador (Sistema)</option>' : '') +
           '</select>' +
           (canAssignBranches

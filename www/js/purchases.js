@@ -872,6 +872,10 @@
       '<input id="purchase-cost-input" type="text" inputmode="decimal" class="input-field" placeholder="Custo unit. Kz">' +
       '<button type="button" class="btn btn-outline btn-sm" data-action="add-item">Adicionar</button>' +
       '</div>' +
+      '<div class="input-with-button" style="margin-top:6px;">' +
+      '<input id="purchase-batch-input" type="text" class="input-field" placeholder="Lote (opcional)">' +
+      '<input id="purchase-expiry-input" type="date" class="input-field" placeholder="Validade (opcional)">' +
+      '</div>' +
       '<div id="purchase-draft-items" class="return-items-list"></div>' +
       '<label class="update-auto-row" style="margin-top:10px;"><span>Atualizar custo do produto</span>' +
       '<input id="purchase-update-cost" type="checkbox" checked></label>' +
@@ -953,17 +957,24 @@
         App.toast(App.t('purchases.cost_required'), 'error');
         return;
       }
+      var lote = String(overlay.querySelector('#purchase-batch-input').value || '').trim();
+      var validade = String(overlay.querySelector('#purchase-expiry-input').value || '').trim();
       var existing = draftItems.find(function (i) {
-        return i.productId === productId;
+        return i.productId === productId && i.batch === lote && i.expiry === validade;
       });
       if (existing) {
         existing.qty += qty;
         existing.costPrice = cost; // último custo indicado prevalece
       } else {
-        draftItems.push({ productId: productId, name: product.name, qty: qty, costPrice: cost });
+        draftItems.push({
+          productId: productId, name: product.name, qty: qty, costPrice: cost,
+          batch: lote, expiry: validade,
+        });
       }
       overlay.querySelector('#purchase-qty-input').value = '1';
       overlay.querySelector('#purchase-cost-input').value = '';
+      overlay.querySelector('#purchase-batch-input').value = '';
+      overlay.querySelector('#purchase-expiry-input').value = '';
       renderDraft();
     });
 
@@ -1058,6 +1069,8 @@
                       name: i.name,
                       qty: i.qty,
                       costPrice: i.costPrice,
+                      batch: i.batch || '',
+                      expiry: i.expiry || '',
                     };
                   }),
                   total: total,
@@ -1066,6 +1079,20 @@
                   createdAt: nowIso,
                 })
                 .then(function (purchaseId) {
+                  // v1.24 — rastreio de lotes/validades das linhas que os informaram.
+                  if (window.Batches && window.Batches.registrar) {
+                    draftItems.forEach(function (i) {
+                      if (i.batch || i.expiry) {
+                        window.Batches.registrar({
+                          productId: i.productId,
+                          batch: i.batch,
+                          expiry: i.expiry,
+                          qty: i.qty,
+                          purchaseId: purchaseId,
+                        }).catch(function () {});
+                      }
+                    });
+                  }
                   // v1.9 (F1) — compra a prazo NASCE com a dívida registada
                   // na mesma transação: impossível haver compra sem dívida.
                   var payableAdd = paidCash

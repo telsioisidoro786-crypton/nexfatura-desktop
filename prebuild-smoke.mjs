@@ -35,6 +35,9 @@ function verificarFicheiros() {
     'js/qr.js',
     'js/expenses.js',
     'js/multicaixa.js',
+    'js/batches.js',
+    'js/recurring.js',
+    'js/stock-alerts.js',
   ];
   const faltando = obrigatorios.filter((f) => !fs.existsSync(path.join(WWW, f)));
   if (faltando.length) throw new Error('Ficheiros em falta no bundle: ' + faltando.join(', '));

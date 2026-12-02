@@ -23,12 +23,13 @@ var App = {
     'fiscal',
     'proforma',
     'reports',
+    'expenses',
     'settings',
   ],
   updateConfig: {
     manifestUrl: 'https://telsioisidoro786-crypton.github.io/nexfatura-updates/update.json',
-    version: '1.23.0',
-    versionCode: 12300,
+    version: '1.24.0',
+    versionCode: 12400,
     checkIntervalMs: 24 * 60 * 60 * 1000,
     otaPublicKey: '6WMGAW44RVcmarZqLfbGN/Ee6WQsA5YENvyxL4MxfXw=',
   },
@@ -1540,6 +1541,20 @@ export function boot() {
         if (window.setLoadingStatus) window.setLoadingStatus('Pronto!');
         if (window.hideLoading) window.hideLoading();
         clearTimeout(safetyTimeout); // Limpar timeout de segurança APÓS sucesso
+
+        // v1.24 — alertas de stock/validade e contratos recorrentes (não bloqueiam).
+        if (window.StockAlerts && typeof window.StockAlerts.verificar === 'function') {
+          window.StockAlerts.verificar().then(function (r) {
+            if (!r || !r.total) return;
+            App.toast(
+              'Atenção: ' + r.total + ' alerta(s) de stock/validade. Ver Productos.',
+              'info'
+            );
+          }).catch(function () {});
+        }
+        if (window.Recurring && typeof window.Recurring.verificar === 'function') {
+          window.Recurring.verificar().catch(function () {});
+        }
 
         // Verificar atualizações em background
         var lastCheck = Number(localStorage.getItem('nexfatura_update_last_check') || 0);

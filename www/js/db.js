@@ -131,6 +131,16 @@
     expenses: '++id, category, createdAt, amount, paymentMethod, userId',
   });
 
+  // v1.24 — Lotes e validades (entradas de stock com rastreio).
+  db.version(16).stores({
+    stockBatches: '++id, productId, &key, batch, expiry, qty, purchaseId, createdAt',
+  });
+
+  // v1.24 — Faturação recorrente (contratos simples).
+  db.version(17).stores({
+    recurring: '++id, customerId, nextIssueAt, active, createdAt',
+  });
+
   // v1.14 — Blindagem de escrita (db-guard.js): hooks creating/updating em
   // TODAS as tabelas recusam proto-chaves (__proto__/constructor/prototype),
   // NaN/Infinity e strings acima do teto (64 KB; settings/printers 3 MB para

@@ -655,6 +655,16 @@
   }
 
   function addToCart(product) {
+    // v1.24 — aviso de lote próximo/fora da validade ao adicionar ao carrinho.
+    if (window.Batches && window.Batches.estado) {
+      window.Batches.estado(product.id).then(function (estado) {
+        if (estado.status === 'expirado') {
+          App.toast('Atenção: ' + product.name + ' tem stock Expirado!', 'error');
+        } else if (estado.status === 'proximo') {
+          App.toast('Atenção: ' + product.name + ' tem lotes a expirar em breve.', 'info');
+        }
+      }).catch(function () {});
+    }
     var item = App.state.cart.find(function (i) {
       return i.productId === product.id;
     });
