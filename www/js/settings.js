@@ -36,6 +36,7 @@
     els.addressInput = document.getElementById('settings-company-address');
     els.phoneInput = document.getElementById('settings-company-phone');
     els.controlUrlInput = document.getElementById('settings-control-url');
+    els.multicaixaEntityInput = document.getElementById('settings-multicaixa-entity');
     els.footerInput = document.getElementById('settings-receipt-footer');
     els.logoInput = document.getElementById('settings-logo-input');
     els.logoPreviewWrap = document.getElementById('settings-logo-preview-wrap');
@@ -341,6 +342,9 @@
         if (els.controlUrlInput && window.Activation) {
           els.controlUrlInput.value = window.Activation.endpoint();
         }
+        if (els.multicaixaEntityInput) {
+          els.multicaixaEntityInput.value = currentSettings.multicaixaEntity || '12345';
+        }
         els.footerInput.value = currentSettings.receiptFooter || '';
         renderLogoPreview(currentSettings.companyLogo || null);
 
@@ -641,6 +645,9 @@
       companyAddress: els.addressInput.value.trim(),
       companyPhone: els.phoneInput.value.trim(),
       controlUrl: els.controlUrlInput ? els.controlUrlInput.value.trim() : '',
+      multicaixaEntity: els.multicaixaEntityInput
+        ? els.multicaixaEntityInput.value.replace(/\D/g, '').slice(0, 5) || '12345'
+        : '12345',
       receiptFooter:
         els.footerInput.value.trim() || 'Obrigado pela preferência! Guarde este talão.',
       paymentExpressNumber: els.expressInput.value.trim(),

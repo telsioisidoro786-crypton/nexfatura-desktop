@@ -1643,6 +1643,18 @@
         lines.push('  ' + p.method + ': ' + App.formatKz(p.amount));
       });
     }
+    // v1.23 — referência Multicaixa impressa no recibo (já anexada à venda).
+    var refMulticaixa = sale.multicaixaRef || null;
+    if (window.Multicaixa && window.Multicaixa.usada(sale) && !refMulticaixa) {
+      refMulticaixa = window.Multicaixa.gerarSync
+        ? window.Multicaixa.gerarSync(sale)
+        : null;
+    }
+    if (refMulticaixa) {
+      lines.push(new Array(cols + 1).join('-'));
+      lines.push(centerLine('MULTICAIXA', cols));
+      refMulticaixa.linhas.forEach(function (l) { lines.push(l); });
+    }
     if (sale.paymentMethod === 'Dinheiro') {
       lines.push('Valor recebido: ' + App.formatKz(sale.cashReceived));
       lines.push('Troco: ' + App.formatKz(sale.change));
@@ -1700,7 +1712,12 @@
     Promise.all([window.getSettings(), fiscalWait])
       .then(function (resultados) {
         var settings = resultados[0];
-        var text = buildReceiptText(lastSale, settings, lastFiscalDoc);
+        // v1.23 — anexa a referência Multicaixa antes de montar o texto.
+        var anexar = window.Multicaixa && window.Multicaixa.anexar
+          ? window.Multicaixa.anexar(lastSale)
+          : Promise.resolve(lastSale);
+        return anexar.then(function () {
+          var text = buildReceiptText(lastSale, settings, lastFiscalDoc);
         var printerPromise = settings.defaultPrinterId
           ? window.db.printers.get(settings.defaultPrinterId)
           : Promise.resolve(null);
@@ -1716,6 +1733,7 @@
             logoDataUrl: settings.companyLogo,
             paperWidth: settings.paperWidth,
           });
+        });
         });
       })
       .then(function () {
