@@ -12,6 +12,7 @@ import './db-guard.js';
 
 // 1b. Criptografia de dados em repouso (depois de security, antes de db para hooks)
 import './crypto.js';
+import './sync-crypto.js';
 import './db.js';
 
 // 1c. Auditoria de acesso (depois de db para usar window.db.auditLog)
@@ -36,6 +37,10 @@ import './batches.js';
 import './recurring.js';
 import './stock-alerts.js';
 import './labels.js';
+import './pin-recovery.js';
+import './charts.js';
+import './dashboard.js';
+import './tour.js';
 
 // 1f. Câmbio (Frankfurter API) — taxas de moeda com cache offline
 import './fx.js';

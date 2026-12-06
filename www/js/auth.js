@@ -207,6 +207,7 @@
   var ACCESS_BY_ROLE = {
     admin: [
       'pdv',
+      'dashboard',
       'products',
       'register',
       'reports',
@@ -215,10 +216,12 @@
       'purchases',
       'fiscal',
       'proforma',
+      'tour',
       'settings',
     ],
     lojista: [
       'pdv',
+      'dashboard',
       'products',
       'register',
       'reports',
@@ -227,11 +230,12 @@
       'purchases',
       'fiscal',
       'proforma',
+      'tour',
       // settings apenas para perfil próprio
     ],
-    caixista: ['pdv', 'customers', 'deliveries'],
+    caixista: ['pdv', 'customers', 'deliveries', 'dashboard', 'tour'],
     // v1.24 — contabilista: só leitura/exportação, nunca fatura nem mexe em caixa.
-    contabilista: ['reports', 'fiscal', 'expenses'],
+    contabilista: ['reports', 'fiscal', 'expenses', 'dashboard', 'tour'],
   };
 
   /**

@@ -1338,7 +1338,20 @@
     // ancorada numa sessão fechada — recibo órfão fora do Relatório Z.
     // v1.10 (F2) — stockMovements: cada saída de mercadoria fica na trilha,
     // gravada na MESMA transação da venda (rollback = trilha limpa).
-    window.db
+    // v1.25.2 — a reserva do número GLOBAL (Sequence.next → fetch) tem de
+    // acontecer ANTES da transação Dexie: operações não-Dexie dentro de uma
+    // transação fazem o "Transaction committed too early".
+    var globalSeqPromise =
+      window.Sequence && window.Sequence.next
+        ? window.Sequence.next('receipt', '')
+        : Promise.resolve(null);
+
+    globalSeqPromise
+      .then(function (globalSeq) {
+        return globalSeq;
+      })
+      .then(function (globalSeq) {
+        return window.db
       .transaction(
         'rw',
         window.db.sales,
@@ -1356,6 +1369,7 @@
             }
             return window.db.settings.get(1).then(function (s) {
               var seq = Number(s && s.receiptCounter) || 0;
+              if (globalSeq != null) seq = Math.max(seq, globalSeq);
               // Reserva o próximo nº verificando o índice único &receiptNumber:
               // mesmo que um restauro de backup recue o contador, avança até achar
               // um número livre em vez de falhar com ConstraintError.
@@ -1369,34 +1383,18 @@
                   });
               }
 
-              // v1.20 — tenta primeiro o número GLOBAL da licença (servidor).
-              // Assim o celular e o desktop nunca usam o mesmo recibo.
+              // v1.25.2 — número global já reservado FORA da transação.
+              // Aqui só verificamos o índice único (operação Dexie, segura).
               function reserveReceipt() {
-                var globalPromise =
-                  window.Sequence && window.Sequence.next
-                    ? window.Sequence.next('receipt', '')
-                    : Promise.resolve(null);
-                return globalPromise.then(function (globalSeq) {
-                  if (globalSeq != null) {
-                    return livre(window.generateReceiptNumber(globalSeq)).then(function (ok) {
-                      if (ok) {
-                        seq = Math.max(seq, globalSeq); // mantém o contador local alinhado
-                        return ok;
-                      }
-                      // Número global colidiu (restore antigo): tenta o próximo bloco.
-                      if (window.Sequence) window.Sequence.resetar('receipt', '');
-                      return reserveReceipt();
-                    });
+                var candidato = globalSeq != null ? globalSeq : seq + 1;
+                return livre(window.generateReceiptNumber(candidato)).then(function (ok) {
+                  if (ok) {
+                    seq = Math.max(seq, candidato);
+                    return window.generateReceiptNumber(candidato);
                   }
-                  // OFFLINE — fallback ao contador local existente.
+                  // Colisão local: avança pelo contador local sem novo fetch.
                   seq += 1;
-                  return livre(window.generateReceiptNumber(seq)).then(function (ok) {
-                    if (ok) {
-                      if (window.Sequence) window.Sequence.marcarLocal('receipt', '', seq);
-                      return ok;
-                    }
-                    return reserveReceipt();
-                  });
+                  return reserveReceipt();
                 });
               }
               return reserveReceipt().then(function (receiptNumber) {
@@ -1472,10 +1470,14 @@
                           userName: userName,
                           note: receiptNumber,
                         });
-                        if (trail) window.db.stockMovements.add(trail);
-                        return window.db.products.update(i.productId, {
-                          stockQuantity: newStock,
-                          updatedAt: new Date().toISOString(),
+                        var trilhaPromise = trail
+                          ? window.db.stockMovements.add(trail)
+                          : Promise.resolve(null);
+                        return trilhaPromise.then(function () {
+                          return window.db.products.update(i.productId, {
+                            stockQuantity: newStock,
+                            updatedAt: new Date().toISOString(),
+                          });
                         });
                       });
                     });
@@ -1493,7 +1495,8 @@
             }); // fecha settings.get.then
           }); // v1.7.1 — fecha o callback da revalidação da sessão
         }
-      )
+      );
+      })
       .then(function (sale) {
         // v1.7 — limpeza do carrinho na PRIMEIRA linha pós-commit, incluindo o
         // espelho persistido (síncrono): se a WebView morrer entre o commit e
@@ -1568,7 +1571,7 @@
         });
       })
       .catch(function (err) {
-        console.error(err);
+        console.error('[pdv] erro ao finalizar venda:', err);
         App.toast(App.tf('pdv.sale.error', err.message), 'error');
       })
       .finally(function () {
@@ -1587,7 +1590,10 @@
   }
 
   function buildReceiptText(sale, settings, fiscalDoc) {
+    // Defesa: em alguns fluxos assíncronos o settings pode chegar null.
+    // Nunca deixar uma venda concluída falhar por causa disto.
     settings = settings || {};
+    if (typeof settings !== 'object') settings = {};
     // v1.16.1 — quando o documento fiscal já foi emitido, o recibo passa a
     // ser também um documento fiscal: n.º, NIF do cliente, IVA e hash AGT.
     var doc = fiscalDoc || null;
@@ -1683,6 +1689,7 @@
   function openReceiptModal(sale) {
     lastSale = sale;
     window.getSettings().then(function (settings) {
+      settings = settings || {};
       if (settings.companyLogo) {
         els.receiptLogo.src = settings.companyLogo;
         els.receiptLogo.classList.remove('hidden');

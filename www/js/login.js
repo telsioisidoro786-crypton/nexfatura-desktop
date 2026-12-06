@@ -654,17 +654,100 @@
     }, 250);
   }
 
+  /**
+   * v1.26 — Recuperação de PIN pelo ecrã de login.
+   * O modal do settings.js exigia currentUser (impossível antes do login),
+   * por isso "Esqueci o PIN" nunca abria. Agora pedimos a chave NXF de
+   * recuperação + novo PIN, sem sessão autenticada. Apenas perfis 'admin'
+   * podem recuperar — para os restantes mantemos a mensagem de contacto.
+   */
   function handleForgotPin() {
-    // Apenas admin pode recuperar PIN próprio via recovery modal
-    var currentUser = window.App.state.currentUser;
-    if (currentUser && currentUser.role === 'admin') {
-      // Reutiliza o recovery do settings.js
-      if (window.Settings && window.Settings.showPinRecoveryModal) {
-        window.Settings.showPinRecoveryModal();
-      }
-    } else {
-      App.toast('Entre em contato com o administrador para resetar seu PIN', 'info');
+    if (currentRole && currentRole !== 'admin') {
+      App.toast('Entre em contato com o administrador para redefinir seu PIN', 'info');
+      return;
     }
+    if (!window.PinRecovery) {
+      App.toast('Recuperação de PIN indisponível', 'error');
+      return;
+    }
+
+    var overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.innerHTML =
+      '<div class="modal-box">' +
+      '<div class="modal-box-header"><h2>Recuperar PIN</h2>' +
+      '<button type="button" class="icon-btn" data-action="close" aria-label="Fechar">' +
+      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>' +
+      '</button></div>' +
+      '<p class="card-subtitle">Introduza a chave de recuperação NXF (mostrada pelo administrador em Definições → Segurança) e escolha um novo PIN.</p>' +
+      '<form class="modal-form">' +
+      '<label class="field-label" for="pin-rec-key">Chave de recuperação NXF</label>' +
+      '<input id="pin-rec-key" type="text" autocomplete="off" spellcheck="false" placeholder="NXF-XXXX-XXXX-XXXX" class="input-field" required>' +
+      '<label class="field-label" for="pin-rec-new">Novo PIN (4 a 12 dígitos)</label>' +
+      '<input id="pin-rec-new" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12" class="input-field" required>' +
+      '<label class="field-label" for="pin-rec-confirm">Confirmar novo PIN</label>' +
+      '<input id="pin-rec-confirm" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12" class="input-field" required>' +
+      '<p id="pin-rec-erro" class="pin-change-error hidden"></p>' +
+      '<button type="submit" class="btn btn-primary btn-block btn-lg">Redefinir PIN</button>' +
+      '</form></div>';
+    document.body.appendChild(overlay);
+    requestAnimationFrame(function () { overlay.classList.add('modal-visible'); });
+
+    var erro = overlay.querySelector('#pin-rec-erro');
+    var chaveInput = overlay.querySelector('#pin-rec-key');
+    var novoInput = overlay.querySelector('#pin-rec-new');
+    var confirmaInput = overlay.querySelector('#pin-rec-confirm');
+
+    function mostrarErro(msg) {
+      erro.textContent = msg;
+      erro.classList.remove('hidden');
+    }
+
+    function fechar() {
+      overlay.classList.remove('modal-visible');
+      setTimeout(function () { overlay.remove(); }, 200);
+    }
+
+    overlay.querySelector('[data-action="close"]').addEventListener('click', fechar);
+    overlay.addEventListener('click', function (e) {
+      if (e.target === overlay) fechar();
+    });
+
+    overlay.querySelector('form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      erro.classList.add('hidden');
+      var novo = novoInput.value.trim();
+      var confirma = confirmaInput.value.trim();
+
+      if (!/^\d{4,12}$/.test(novo)) {
+        mostrarErro('PIN deve ter 4 a 12 dígitos.');
+        return;
+      }
+      if (novo !== confirma) {
+        mostrarErro('Os PINs não coincidem.');
+        return;
+      }
+
+      var btn = overlay.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      window.PinRecovery.redefinirPin(chaveInput.value, novo).then(function (res) {
+        btn.disabled = false;
+        if (!res.ok) {
+          mostrarErro(res.erro || 'Não foi possível redefinir o PIN.');
+          return;
+        }
+        fechar();
+        App.toast('PIN redefinido com sucesso. Introduza o novo PIN.', 'success');
+        // Volta ao passo do PIN com o utilizador admin já selecionado.
+        var adminBtn = document.querySelector('#login-user-list .user-list-item');
+        if (adminBtn) adminBtn.click();
+      }).catch(function (err) {
+        btn.disabled = false;
+        mostrarErro('Erro ao redefinir PIN: ' + (err && err.message ? err.message : 'desconhecido'));
+      });
+    });
+
+    setTimeout(function () { chaveInput.focus(); }, 250);
   }
 
   // -----------------------------------------------------------------------

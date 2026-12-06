@@ -73,6 +73,7 @@
     els.lowStockDefaultInput = document.getElementById('settings-low-stock-default');
     els.autoBackupStatus = document.getElementById('settings-auto-backup-status');
     els.resetPinBtn = document.getElementById('settings-reset-pin-btn');
+    els.recoveryKeyBtn = document.getElementById('settings-recovery-key-btn');
     els.backupShareStatus = document.getElementById('settings-backup-share-status'); // v1.4.1
 
     // v1.11 — toggle de tema
@@ -198,6 +199,7 @@
 
     // v1.11 — PIN Recovery (só admin)
     if (els.resetPinBtn) els.resetPinBtn.addEventListener('click', showPinRecoveryModal);
+    if (els.recoveryKeyBtn) els.recoveryKeyBtn.addEventListener('click', showRecoveryKeyModal);
 
     // v1.7 — diagnóstico: exportar/limpar log de erros
     if (els.exportErrorLogBtn) {
@@ -1205,6 +1207,55 @@
   }
 
   // -----------------------------------------------------------------------
+  // v1.26 — Chave de recuperação NXF (visível só para admin autenticado)
+  // -----------------------------------------------------------------------
+  function showRecoveryKeyModal() {
+    if (!window.PinRecovery) return;
+    window.PinRecovery.get().then(function (chave) {
+      var overlay = document.createElement('div');
+      overlay.className = 'modal-overlay';
+      overlay.innerHTML =
+        '<div class="modal-box">' +
+        '<div class="modal-box-header"><h2>Chave de recuperação</h2>' +
+        '<button type="button" class="icon-btn" data-action="close" aria-label="Fechar">' +
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>' +
+        '</button></div>' +
+        '<p class="card-subtitle">Guarde esta chave num local seguro. Ela permite redefinir o PIN do administrador a partir do ecrã de login, mesmo sem sessão iniciada.</p>' +
+        '<div class="recovery-key-box" id="recovery-key-val">' + escapeHtml(chave) + '</div>' +
+        '<p class="card-subtitle">Quem tiver esta chave e acesso ao aparelho pode redefinir o PIN. Não a partilhe.</p>' +
+        '<div class="modal-form-footer">' +
+        '<button type="button" class="btn btn-outline btn-block" data-action="renovar">Gerar nova chave</button>' +
+        '<button type="button" class="btn btn-primary btn-block" data-action="copiar">Copiar chave</button>' +
+        '</div></div>';
+      document.body.appendChild(overlay);
+      requestAnimationFrame(function () { overlay.classList.add('modal-visible'); });
+
+      var val = overlay.querySelector('#recovery-key-val');
+      function fechar() {
+        overlay.classList.remove('modal-visible');
+        setTimeout(function () { overlay.remove(); }, 200);
+      }
+      overlay.querySelector('[data-action="close"]').addEventListener('click', fechar);
+      overlay.addEventListener('click', function (e) { if (e.target === overlay) fechar(); });
+      overlay.querySelector('[data-action="copiar"]').addEventListener('click', function () {
+        try {
+          navigator.clipboard.writeText(chave);
+          App.toast('Chave copiada', 'success');
+        } catch (_) {
+          App.toast('Não foi possível copiar — anote a chave', 'info');
+        }
+      });
+      overlay.querySelector('[data-action="renovar"]').addEventListener('click', function () {
+        window.PinRecovery.renovar().then(function (nova) {
+          chave = nova;
+          val.textContent = nova;
+          App.toast('Nova chave gerada. A anterior deixou de funcionar.', 'success');
+        });
+      });
+    });
+  }
+
+  // -----------------------------------------------------------------------
   // PIN Recovery (Só admin) — Usado por auth.js e login.js
   // -----------------------------------------------------------------------
   function showPinRecoveryModal() {
@@ -1395,6 +1446,7 @@
 
   // Expor para auth.js / login.js
   Settings.showPinRecoveryModal = showPinRecoveryModal;
+  Settings.showRecoveryKeyModal = showRecoveryKeyModal;
 
   window.Settings = Settings;
 })(window);

@@ -198,6 +198,58 @@
   <!-- ===================== MAIN CONTENT ===================== -->
   <main class="app-main">
 
+    <!-- ---------- VIEW: VISÃO GERAL / DASHBOARD (v1.26) ---------- -->
+    <section id="view-dashboard" class="view hidden">
+      <div class="dash-wrap">
+        <div class="dash-head">
+          <div>
+            <h1 class="dash-title">Visão Geral</h1>
+            <p class="dash-sub" id="dash-periodo">Últimos 30 dias</p>
+          </div>
+          <button type="button" id="dash-refresh" class="icon-btn" aria-label="Atualizar">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg>
+          </button>
+        </div>
+
+        <div class="metric-row">
+          <div class="metric-card"><div class="metric-card-value" id="dash-total">0,00 Kz</div><div class="metric-card-label">Vendas</div></div>
+          <div class="metric-card"><div class="metric-card-value" id="dash-pedidos">0</div><div class="metric-card-label">Pedidos</div></div>
+          <div class="metric-card"><div class="metric-card-value" id="dash-ticket">0,00 Kz</div><div class="metric-card-label">Ticket médio</div></div>
+          <div class="metric-card metric-card-alert"><div class="metric-card-value" id="dash-lucro">0,00 Kz</div><div class="metric-card-label">Lucro real*</div></div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">Evolução das Vendas</h3>
+          <p class="card-subtitle">Valores diários no período selecionado.</p>
+          <div id="dash-evolucao-chart" class="dash-chart-box"></div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">Vendas por Método de Pagamento</h3>
+          <div id="dash-pagamentos-chart" class="dash-chart-box"></div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">Produtos Mais Vendidos</h3>
+          <div id="dash-produtos-chart" class="dash-chart-box"></div>
+        </div>
+
+        <div class="metric-row">
+          <div class="metric-card"><div class="metric-card-value" id="dash-despesas">0,00 Kz</div><div class="metric-card-label">Despesas</div></div>
+          <div class="metric-card"><div class="metric-card-value" id="dash-compras">0,00 Kz</div><div class="metric-card-label">Compras</div></div>
+          <div class="metric-card"><div class="metric-card-value" id="dash-alertas">0</div><div class="metric-card-label">Alertas de stock</div></div>
+          <div class="metric-card"><div class="metric-card-value" id="dash-divida">0,00 Kz</div><div class="metric-card-label">Dívida em fiado</div></div>
+        </div>
+
+        <div class="metric-row">
+          <div class="metric-card"><div class="metric-card-value" id="dash-entregas">0</div><div class="metric-card-label">Entregas pendentes</div></div>
+          <div class="metric-card"><div class="metric-card-value" id="dash-fiscal">0</div><div class="metric-card-label">Docs. por assinar</div></div>
+        </div>
+
+        <p class="card-subtitle">* Lucro real = Vendas − Compras − Despesas (baseado nos dados registados no período).</p>
+      </div>
+    </section>
+
     <!-- ---------- VIEW: PDV (Frente de Caixa) ---------- -->
     <section id="view-pdv" class="view">
       <div class="pdv-search-row">
@@ -506,6 +558,7 @@
       <div class="card">
         <h3 class="card-title" data-i18n="reports.sales_by_payment">Vendas por Método de Pagamento</h3>
         <p class="card-subtitle" data-i18n="reports.sales_by_payment_desc">Confira se o total do Multicaixa (TPA) bate certo com o extrato bancário.</p>
+        <div id="reports-payment-chart" class="dash-chart-box"></div>
         <div id="reports-payment-breakdown" class="payment-breakdown-list">
           <div class="payment-breakdown-row" data-method="Dinheiro">
             <span class="payment-breakdown-label"><span class="payment-breakdown-dot payment-dot-cash"></span><span data-i18n="reports.cash">Dinheiro</span></span>
@@ -557,6 +610,7 @@
           <button type="button" id="reports-abc-tab-qty" class="tab-pill tab-pill-active" data-sort="qty" data-i18n="reports.by_quantity">Por Quantidade</button>
           <button type="button" id="reports-abc-tab-revenue" class="tab-pill" data-sort="revenue" data-i18n="reports.by_revenue">Por Receita</button>
         </div>
+        <div id="reports-abc-chart" class="dash-chart-box"></div>
         <div id="reports-abc-list" class="abc-list"></div>
         <p id="reports-abc-empty" class="empty-hint hidden" data-i18n="reports.abc_empty">Sem vendas suficientes neste período.</p>
       </div>
@@ -804,6 +858,24 @@
       </div>
     </section>
 
+    <!-- ---------- VIEW: COMO FUNCIONA (Tour v1.26) ---------- -->
+    <section id="view-tour" class="view hidden">
+      <div class="tour-wrap">
+        <div class="tour-head">
+          <h1 class="tour-title">Como funciona o NexFatura</h1>
+          <p class="tour-sub">Um ponto de venda completo, que funciona mesmo sem internet.</p>
+        </div>
+        <div class="tour-progress" id="tour-progress"></div>
+        <div class="tour-stage" id="tour-stage"></div>
+        <div class="tour-controls">
+          <button id="tour-prev" type="button" class="btn btn-ghost">Anterior</button>
+          <span id="tour-counter" class="tour-counter">1 / 7</span>
+          <button id="tour-next" type="button" class="btn btn-primary">Seguinte</button>
+        </div>
+        <p class="tour-tip">Toque nos pontos ou use os botões para percorrer a apresentação.</p>
+      </div>
+    </section>
+
     <!-- ---------- VIEW: SETTINGS (Definições) ---------- -->
     <section id="view-settings" class="view hidden">
       <div class="card">
@@ -1027,6 +1099,12 @@
         </svg>
         <span data-i18n="settings.users.reset_pin">Reset PIN</span>
       </button>
+      <button id="settings-recovery-key-btn" type="button" class="btn btn-outline btn-sm" style="margin-left:8px;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M15 7a2 2 0 0 1 2 2m4 0a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6 6 6 0 0 1 6-6h6a6 6 0 0 1 6 6z"/><path d="M12 12v4"/>
+        </svg>
+        <span>Chave de recuperação</span>
+      </button>
     </div>
     <p class="card-subtitle" data-i18n="settings.users.desc">Administrador tem acesso total. Caixista opera apenas a venda e os clientes.</p>
     <div id="settings-users-list" class="printers-list"></div>
@@ -1115,6 +1193,12 @@
         <span class="tab-label" data-i18n="nav.more">Mais</span>
       </button>
       <div id="tab-submenu" class="tab-submenu" role="menu" aria-label="Áreas adicionais">
+        <button type="button" class="tab-btn submenu-item" role="menuitem" data-view="dashboard">
+          <span class="tab-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+          </span>
+          <span class="tab-label">Visão Geral</span>
+        </button>
         <button type="button" class="tab-btn submenu-item" role="menuitem" data-view="register">
           <span class="tab-icon">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1185,6 +1269,14 @@
             </svg>
           </span>
           <span class="tab-label" data-i18n="nav.fiscal">Documentos Fiscais</span>
+        </button>
+        <button type="button" class="tab-btn submenu-item" role="menuitem" data-view="tour">
+          <span class="tab-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/>
+            </svg>
+          </span>
+          <span class="tab-label">Como Funciona</span>
         </button>
         <button type="button" class="tab-btn submenu-item" role="menuitem" data-view="settings">
           <span class="tab-icon">

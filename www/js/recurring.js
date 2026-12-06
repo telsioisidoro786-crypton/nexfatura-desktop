@@ -36,6 +36,8 @@
       nextIssueAt: dados.nextIssueAt || proximoMes(),
       active: true,
       createdAt: new Date().toISOString(),
+      // v1.26 — para o merge de sync resolver conflitos por alteração.
+      updatedAt: new Date().toISOString(),
     });
   };
 
@@ -55,7 +57,11 @@
 
   /** Marca como faturado e avança para o próximo mês. */
   Recurring.concluir = function (id) {
-    return tabela().update(Number(id), { nextIssueAt: proximoMes(), lastIssuedAt: new Date().toISOString() });
+    return tabela().update(Number(id), {
+      nextIssueAt: proximoMes(),
+      lastIssuedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
   };
 
   /** Chamado no boot: avisa se há contratos pendentes. */

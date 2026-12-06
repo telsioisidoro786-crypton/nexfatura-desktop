@@ -97,11 +97,13 @@
   // -----------------------------------------------------------------------
   /** Constrói o texto ESC/POS/termico de um documento fiscal imutável. */
   function buildFiscalDocText(doc, settings, via) {
-    settings = settings || {};
+    // Terser-safe: não confiar em `settings || {}` (pode ser otimizado).
+    var cfg = (settings && typeof settings === 'object') ? settings : {};
+    settings = cfg;
     via = via || 'cliente';
     var cols =
       window.Printer && window.Printer.columnsForPaperWidth
-        ? window.Printer.columnsForPaperWidth(settings.paperWidth)
+        ? window.Printer.columnsForPaperWidth(cfg.paperWidth)
         : 32;
     var rule = new Array(cols + 1).join('=');
     var center = function (s) {
@@ -110,8 +112,8 @@
       var pad = Math.floor((cols - s.length) / 2);
       return new Array(pad + 1).join(' ') + s;
     };
-    var linhas = [rule, center(settings.companyName || 'NexFatura')];
-    if (settings.companyNIF) linhas.push(center('NIF: ' + settings.companyNIF));
+    var linhas = [rule, center(cfg.companyName || 'NexFatura')];
+    if (cfg.companyNIF) linhas.push(center('NIF: ' + cfg.companyNIF));
     linhas.push(rule, center(doc.type + ' ' + (doc.docNo || '')), center('DOCUMENTO FISCAL'));
     linhas.push(center(via === 'empresa' ? 'VIA EMPRESA' : 'VIA CLIENTE'));
     if (doc.customer) {

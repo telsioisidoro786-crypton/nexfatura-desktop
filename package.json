@@ -1,7 +1,7 @@
 {
   "name": "nexfatura-desktop",
   "productName": "NexFatura",
-  "version": "1.25.0",
+  "version": "1.26.0",
   "description": "NexFatura PDV para Windows — Ponto de Venda Offline com licenciamento, impressora térmica USB e leitor de códigos de barras",
   "main": "electron/main.js",
   "author": "NexFatura Team",

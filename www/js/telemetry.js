@@ -55,8 +55,14 @@
 
   async function settings() {
     try {
-      if (root.getSettings) return await root.getSettings();
-      if (root.db && root.db.settings) return await root.db.settings.get(1) || {};
+      if (root.getSettings) {
+        var s = await root.getSettings();
+        return (s && typeof s === 'object') ? s : {};
+      }
+      if (root.db && root.db.settings) {
+        var d = await root.db.settings.get(1);
+        return (d && typeof d === 'object') ? d : {};
+      }
     } catch (_) {}
     return {};
   }

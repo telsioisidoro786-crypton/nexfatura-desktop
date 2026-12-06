@@ -15,6 +15,7 @@ var App = {
   },
   views: [
     'pdv',
+    'dashboard',
     'products',
     'register',
     'customers',
@@ -25,6 +26,7 @@ var App = {
     'reports',
     'expenses',
     'labels',
+    'tour',
     'settings',
   ],
   updateConfig: {
@@ -1077,7 +1079,7 @@ App.createVirtualList = function (container, items, renderItem, options) {
 // ================================================================
 // TAB BAR — SUBMENU "MAIS"
 // ================================================================
-App.MORE_TAB_VIEWS = ['register', 'reports', 'expenses', 'labels', 'purchases', 'fiscal', 'proforma', 'settings'];
+App.MORE_TAB_VIEWS = ['dashboard', 'register', 'reports', 'expenses', 'labels', 'purchases', 'fiscal', 'proforma', 'tour', 'settings'];
 
 function closeTabSubmenu() {
   var menu = document.getElementById('tab-submenu');
@@ -1196,6 +1198,8 @@ App.navigate = function (viewName) {
   if (viewName === 'fiscal' && window.FiscalUI) window.FiscalUI.onShow();
   if (viewName === 'expenses' && window.ExpensesUI) window.ExpensesUI.refresh();
   if (viewName === 'labels' && window.Labels) window.Labels.onShow();
+  if (viewName === 'tour' && window.Tour) window.Tour.onShow();
+  if (viewName === 'dashboard' && window.Dashboard) window.Dashboard.onShow().catch(function () {});
   if (viewName === 'proforma' && window.ProformaUI) window.ProformaUI.onShow();
   if (viewName === 'settings' && window.Settings) window.Settings.onShow();
 
@@ -1417,6 +1421,14 @@ export function boot() {
       if (window.Settings && typeof window.Settings.applySavedTheme === 'function') {
         chain = chain.then(function () {
           return window.Settings.applySavedTheme();
+        });
+      }
+
+      // v1.26 — garantir que a chave de recuperação do PIN existe desde o
+      // primeiro arranque, para "Esqueci o PIN" funcionar mesmo antes do login.
+      if (window.PinRecovery && typeof window.PinRecovery.ensure === 'function') {
+        chain = chain.then(function () {
+          return window.PinRecovery.ensure().catch(function () {});
         });
       }
 

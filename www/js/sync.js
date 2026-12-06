@@ -54,7 +54,7 @@
     var backup = await window.exportBackupData(); // já descriptografado pelos hooks de leitura
     var envelope = await root.CryptoNexFatura.encryptObject({
       app: 'NexFatura',
-      syncVersion: 1,
+      syncVersion: 2,
       exportedAt: new Date().toISOString(),
       installationId: installationId(),
       licenseId: licenseId(),
@@ -77,6 +77,10 @@
     if (claro.licenseId && licenseId() && claro.licenseId !== licenseId()) {
       throw new Error('Este snapshot pertence a outra empresa (licença diferente).');
     }
+    // v1.26 — versão maior = formato desconhecido; falhar em vez de merge cego.
+    if (Number(claro.syncVersion || 1) > 2) {
+      throw new Error('Snapshot de versão mais recente — atualize a aplicação antes de sincronizar.');
+    }
     return claro;
   }
 
@@ -90,6 +94,15 @@
     categories: 'name',
     users: 'username',
     proformaDocs: 'number',
+    // v1.26 — chaves naturais para as tabelas que antes caíam no merge por id
+    // (colisão silenciosa entre APK e Desktop).
+    stockBatches: 'key',
+    expenses: null,
+    recurring: null,
+    fiscalCounters: 'key',
+    fiscalSyncQueue: null, // ++id — colisão possível, mas fila é efémera
+    fiscalKeys: 'name',
+    proformaCounters: 'key',
     printers: null,
     customers: null,
     suppliers: null,
@@ -109,7 +122,7 @@
     var db = root.db;
     if (!db) throw new Error('Base de dados indisponível.');
     var dados = claro.data || {};
-    var resultado = { inseridos: 0, ignorados: 0, tabelas: [] };
+    var resultado = { inseridos: 0, atualizados: 0, ignorados: 0, tabelas: [] };
 
     // Tabelas presentes no backup padrão; as fiscais entram só se existirem
     // (e são sempre append-only — nunca atualizamos documentos fiscais).
@@ -157,15 +170,16 @@
         var tAtual = Date.parse(atual.updatedAt || atual.createdAt || 0) || 0;
         if (tNova > tAtual) {
           paraAtualizar.push({ id: atual.id, dados: Object.assign({}, atual, linha, { id: atual.id }) });
-          resultado.ignorados++;
         } else {
           resultado.ignorados++;
         }
       });
 
       for (var k2 = 0; k2 < paraAtualizar.length; k2++) {
-        try { await db[tabela].update(paraAtualizar[k2].id, paraAtualizar[k2].dados); }
-        catch (_) { resultado.ignorados++; }
+        try {
+          await db[tabela].update(paraAtualizar[k2].id, paraAtualizar[k2].dados);
+          resultado.atualizados++;
+        } catch (_) { resultado.ignorados++; }
       }
 
       if (paraInserir.length) {
@@ -216,7 +230,15 @@
     if (!b.snapshot) return { ok: true, mudancas: 0, mensagem: 'Sem dados de outro dispositivo ainda.' };
     var claro = await lerSnapshot(b.snapshot.payload);
     var res = await aplicarMerge(claro);
-    return { ok: true, mudancas: res.inseridos, de: b.snapshot.deviceLabel, em: b.snapshot.receivedAt };
+    // v1.26 — reportar atualizações e ignorados, não só inseridos.
+    return {
+      ok: true,
+      mudancas: res.inseridos,
+      atualizados: res.atualizados || 0,
+      ignorados: res.ignorados || 0,
+      de: b.snapshot.deviceLabel,
+      em: b.snapshot.receivedAt,
+    };
   };
 
   Sync.sincronizar = async function () {

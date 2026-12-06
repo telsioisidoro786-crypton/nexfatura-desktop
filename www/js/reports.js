@@ -945,6 +945,19 @@
         (groups['Fiado (Cliente)'].count === 1 ? ' venda' : ' vendas');
       els.fiadoAmount.textContent = App.formatKz(groups['Fiado (Cliente)'].total);
     }
+
+    // v1.26 — gráfico de rosca (SVG) reaproveitando os mesmos grupos.
+    if (window.Charts) {
+      var cores = ['#10b981', '#3b82f6', '#f59e0b', '#ef4444'];
+      window.Charts.donut(document.getElementById('reports-payment-chart'),
+        Object.keys(groups).map(function (k, i) {
+          return { label: k, value: Math.round(groups[k].total * 100) / 100, color: cores[i] };
+        }), {
+          formatar: App.formatKz, size: 150,
+          central: App.formatKz(sales.reduce(function (s, x) { return s + (Number(x.total) || 0); }, 0)),
+          centralLabel: 'Total'
+        });
+    }
   }
 
   // -----------------------------------------------------------------------
@@ -986,6 +999,24 @@
 
     els.abcList.innerHTML = '';
     els.abcEmpty.classList.toggle('hidden', list.length !== 0);
+
+    // v1.26 — gráfico de barras completo (SVG) da Curva ABC.
+    if (window.Charts) {
+      var coresAbc = ['#10b981', '#3b82f6', '#8b5cf6', '#f59e0b', '#06b6d4', '#ec4899'];
+      window.Charts.bars(document.getElementById('reports-abc-chart'),
+        list.map(function (e, i) {
+          return {
+            label: (i + 1) + '. ' + e.name,
+            value: Math.round(e[abcSort] * 100) / 100,
+            color: coresAbc[i % coresAbc.length]
+          };
+        }), {
+          formatar: abcSort === 'qty'
+            ? function (v) { return v + ' un.'; }
+            : App.formatKz,
+          limite: 10
+        });
+    }
 
     var maxValue = list.length ? list[0][abcSort] : 0;
 

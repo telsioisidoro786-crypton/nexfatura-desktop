@@ -36,6 +36,8 @@
       userId: user ? user.id : null,
       userName: user ? user.username : '',
       createdAt: (dados && dados.createdAt) || new Date().toISOString(),
+      // v1.26 — necessário para o merge de sync ("última alteração ganha").
+      updatedAt: (dados && dados.updatedAt) || new Date().toISOString(),
     });
   };
 

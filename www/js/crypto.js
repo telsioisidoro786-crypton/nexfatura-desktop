@@ -174,6 +174,18 @@
   // -----------------------------------------------------------------------
   var SESSION_KEY = 'nexfatura_session_key';
 
+  /** Chave curta e síncrona para a cifra dos hooks do Dexie (v1.25.1). */
+  CryptoNexFatura.syncKey = function () {
+    try {
+      var txt = sessionStorage.getItem(SESSION_KEY);
+      if (txt) {
+        var o = JSON.parse(txt);
+        if (o && o.key) return atob(o.key).slice(0, 32) || 'nexfatura';
+      }
+    } catch (_) {}
+    return 'nexfatura';
+  };
+
   CryptoNexFatura.saveSessionKey = function () {
     if (!_masterKey || !_salt) return;
     try {

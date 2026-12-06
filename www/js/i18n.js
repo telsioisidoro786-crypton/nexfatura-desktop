@@ -78,12 +78,15 @@
     return dict[key] || key;
   };
 
-  /** Traduz e substitui placeholders: {0}, {1}, etc. */
+  /** Traduz e substitui placeholders: {0}, {1} e também %1$s (formato printf). */
   i18n.tf = function (key) {
     var text = i18n.t(key);
     var args = Array.prototype.slice.call(arguments, 1);
     args.forEach(function (val, i) {
-      text = text.replace(new RegExp(`\\{${i}\\}`, 'g'), val != null ? escapeHtml(String(val)) : '');
+      var safe = val != null ? escapeHtml(String(val)) : '';
+      text = text.replace(new RegExp(`\\{${i}\\}`, 'g'), safe);
+      // %1$s → argumento 0; %2$s → argumento 1; etc.
+      text = text.replace(new RegExp(`%${i + 1}\\$s`, 'g'), safe);
     });
     return text;
   };

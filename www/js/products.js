@@ -91,6 +91,27 @@
   }
 
   function bindEvents() {
+    // v1.26 — event delegation para a lista VIRTUAL: createVirtualList usa
+    // innerHTML, por isso os listeners ligados em renderProductRow são
+    // descartados. Delegamos no container pela ação + data-product-id.
+    if (els.list) {
+      els.list.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-action]');
+        if (!btn || !els.list.contains(btn)) return;
+        var acao = btn.getAttribute('data-action');
+        var id = Number(btn.getAttribute('data-product-id'));
+        if (!id) return;
+        e.stopPropagation();
+        if (acao === 'inc') adjustStock(id, 1);
+        else if (acao === 'dec') adjustStock(id, -1);
+        else if (acao === 'history') showProductHistory(id);
+        else if (acao === 'label') {
+          var p = allProductsCache.find(function (x) { return x.id === id; });
+          if (p) openLabelQtyModal(p);
+        }
+      });
+    }
+
     if (els.searchInput) els.searchInput.addEventListener('input', renderList);
     if (els.addBtn)
       els.addBtn.addEventListener('click', function () {
@@ -293,10 +314,14 @@
           var trail = App.buildStockMovement(productId, 'adjust', applied, newStock, {
             userName: operatorName(),
           });
-          if (trail) window.db.stockMovements.add(trail);
-          return window.db.products.update(productId, {
-            stockQuantity: newStock,
-            updatedAt: new Date().toISOString(),
+          var trailPromise = trail
+            ? window.db.stockMovements.add(trail)
+            : Promise.resolve(null);
+          return trailPromise.then(function () {
+            return window.db.products.update(productId, {
+              stockQuantity: newStock,
+              updatedAt: new Date().toISOString(),
+            });
           });
         });
       })
@@ -1102,6 +1127,11 @@
   // v1.10 (F2) — Histórico de movimentos de stock do produto
   // -----------------------------------------------------------------------
   function showProductHistory(product) {
+    // v1.26 — aceita objeto ou ID (event delegation da lista virtual).
+    if (typeof product !== 'object') {
+      product = allProductsCache.find(function (x) { return x.id === Number(product); });
+      if (!product) return;
+    }
     var modal = document.getElementById('product-history-modal');
     var list = document.getElementById('product-history-list');
     var empty = document.getElementById('product-history-empty');
@@ -1263,13 +1293,13 @@
       '</div>' +
       '<div class="product-row-side">' +
       '<div class="product-row-stock-controls">' +
-      '<button type="button" class="qty-btn" data-action="dec" aria-label="Diminuir stock">−</button>' +
+      '<button type="button" class="qty-btn" data-action="dec" data-product-id="' + product.id + '" aria-label="Diminuir stock">−</button>' +
       '<span class="qty-value' +
       (isLow ? ' qty-value-low' : '') +
       '">' +
       product.stockQuantity +
       '</span>' +
-      '<button type="button" class="qty-btn" data-action="inc" aria-label="Aumentar stock">+</button>' +
+      '<button type="button" class="qty-btn" data-action="inc" data-product-id="' + product.id + '" aria-label="Aumentar stock">+</button>' +
       '</div>' +
       '<div class="product-row-tools">' +
       // v1.10 (F2) — botão Histórico abre a trilha de movimentos.
@@ -1300,6 +1330,9 @@
       e.stopPropagation();
       adjustStock(product.id, 1);
     });
+    // A lista é VIRTUAL: createVirtualList inser via `innerHTML`, o que
+    // descarta event listeners. Os controlos usam event delegation em
+    // `data-product-id` (ver bindEvents) — devolver HTML é correto.
     return row.outerHTML;
   }
 })(window);

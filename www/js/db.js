@@ -224,14 +224,28 @@
   // Aplica hooks nas tabelas sensíveis
   Object.keys(SENSITIVE_FIELDS).forEach(function (tableName) {
     if (!db[tableName] || typeof db[tableName].hook !== 'function') return;
-    db[tableName].hook('creating', async function (primKey, obj) {
-      return encryptSensitiveFields(tableName, obj);
+    // v1.25.1 — hooks SÍNCRONOS. O Dexie não suporta hooks async: uma Promise
+    // devolvida aqui é gravada como valor e o IDB.add falha com DataCloneError.
+    var sync = window.SyncCrypto;
+    db[tableName].hook('creating', function (primKey, obj) {
+      if (!sync || !obj || typeof obj !== 'object') return;
+      (SENSITIVE_FIELDS[tableName] || []).forEach(function (f) {
+        if (obj[f] != null && typeof obj[f] === 'string') obj[f] = sync.encrypt(obj[f]);
+      });
+      // Não devolver valor: o Dexie usa o próprio objeto (mutado) e a sua chave.
     });
-    db[tableName].hook('updating', async function (mods, primKey, oldObj) {
-      return encryptSensitiveFields(tableName, mods);
+    db[tableName].hook('updating', function (mods, primKey, oldObj) {
+      if (!sync || !mods || typeof mods !== 'object') return;
+      (SENSITIVE_FIELDS[tableName] || []).forEach(function (f) {
+        if (mods[f] != null && typeof mods[f] === 'string') mods[f] = sync.encrypt(mods[f]);
+      });
     });
-    db[tableName].hook('reading', async function (obj) {
-      return decryptSensitiveFields(tableName, obj);
+    db[tableName].hook('reading', function (obj) {
+      if (!sync || !obj || typeof obj !== 'object') return obj;
+      (SENSITIVE_FIELDS[tableName] || []).forEach(function (f) {
+        if (obj[f] != null && typeof obj[f] === 'string') obj[f] = sync.decrypt(obj[f]);
+      });
+      return obj;
     });
 
     // v1.15 — Auditoria automática de create/update/delete em tabelas sensíveis
@@ -440,6 +454,9 @@
     lowStockDefault: 5, // v1.14 — limiar global de stock baixo (0 = alertas off);
     //   produto com minStockThreshold 0/undefined usa este padrão.
     autoBackupEncrypted: false, // v1.15 — backup automático criptografado com PIN
+    // v1.26 — chave de recuperação do PIN (ofuscada em base64). Gerada no
+    // primeiro arranque por pin-recovery.js; visível só para o administrador.
+    recoveryKey: null,
   };
 
   var DEFAULT_ADMIN_USER = {
@@ -619,6 +636,20 @@
     'deliveries',
     'stockMovements',
     'securityLockouts',
+    // v1.26 — tabelas v1.22/v1.24 que ficaram fora do backup/sync.
+    'expenses',
+    'stockBatches',
+    'recurring',
+    // Documentos e suporte (sincronizados separadamente mas incluídos no
+    // backup para restauro completo; merge append-only no sync.js).
+    'fiscalDocs',
+    'fiscalCounters',
+    'fiscalSyncQueue',
+    'fiscalKeys',
+    'proformaDocs',
+    'proformaCounters',
+    'auditLog',
+    'privacyConsent',
   ];
 
   /** Recolhe todas as tabelas e devolve um objeto pronto a ser convertido em JSON. */
