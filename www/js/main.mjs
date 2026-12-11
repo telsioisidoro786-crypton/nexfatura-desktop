@@ -38,6 +38,7 @@ import './recurring.js';
 import './stock-alerts.js';
 import './labels.js';
 import './pin-recovery.js';
+import './motion-intro.js';
 import './charts.js';
 import './dashboard.js';
 import './tour.js';
@@ -147,6 +148,13 @@ import { boot } from './app.js';
 // Usar OfflineMap importado para evitar tree-shaking (deliveries.js usa window.OfflineMap)
 if (typeof window !== 'undefined') {
   window.OfflineMap = OfflineMap;
+
+  // v1.26.3 — Motion Presentation: arranca imediatamente (cobre o boot),
+  // termina quando a app estiver pronta. O splash nativo já foi escondido.
+  var introPromise = window.MotionIntro
+    ? window.MotionIntro.play()
+    : Promise.resolve();
+
   boot().catch(function (err) {
     console.error('[main] Boot falhou:', err);
   });
@@ -210,9 +218,13 @@ if (typeof window !== 'undefined') {
         }
       } catch (_) { /* falha silenciosa */ }
 
-      var bloquear = false;
+      // v1.26.2 — bloquear por omissão em dispositivo rootado; apenas um
+      // opt-out EXPLÍCITO ('nexfatura_root_allow'='1') permite continuar.
+      var bloquear = true;
       try {
-        bloquear = window.localStorage && window.localStorage.getItem('nexfatura_root_block') === '1';
+        if (window.localStorage && window.localStorage.getItem('nexfatura_root_allow') === '1') {
+          bloquear = false;
+        }
       } catch (_) {}
 
       if (!bloquear) return;

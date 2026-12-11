@@ -153,6 +153,24 @@
     }
   }
 
+  /**
+   * v1.26.2 — verificação SÍNCRONA para o router: lê apenas exp/iat do payload.
+   * A verificação criptográfica completa (verifyJwt) corre no boot via
+   * getSessionPayload(). Evita a armadilha de tratar uma Promise como boolean.
+   */
+  function isSessionFresh() {
+    try {
+      var token = localStorage.getItem(JWT_TOKEN_KEY);
+      if (!token) return false;
+      // JWT padrão: header.payload.signature — o exp está no 2.º segmento.
+      var partes = String(token).split('.');
+      if (partes.length < 2) return false;
+      var payload = JSON.parse(atob(partes[1].replace(/-/g, '+').replace(/_/g, '/')));
+      if (!payload || !payload.exp) return false;
+      return Date.now() < payload.exp * 1000;
+    } catch (_) { return false; }
+  }
+
   /** Verifica se o token JWT da sessão é válido. Chamado em cada navegação. */
   async function verifySessionToken() {
     try {
@@ -1164,6 +1182,16 @@
   Auth.startSessionTimeout = startSessionTimeout;
   Auth.stopSessionTimeout = stopSessionTimeout;
   Auth.verifySessionToken = verifySessionToken;
+  // v1.26.3 — o login.js chamava Auth.createSessionToken, mas a função
+  // nunca era exportada → JWT não era gravado → router voltava ao login.
+  Auth.createSessionToken = createSessionToken;
+  Auth.isSessionFresh = isSessionFresh;
+  Auth.setSessionToken = function (t) {
+    try { localStorage.setItem(JWT_TOKEN_KEY, String(t)); } catch (_) {}
+  };
+  Auth.clearSessionToken = function () {
+    try { localStorage.removeItem(JWT_TOKEN_KEY); } catch (_) {}
+  };
   Auth.getSessionPayload = getSessionPayload;
 
   window.Auth = Auth;

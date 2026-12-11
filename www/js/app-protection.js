@@ -127,49 +127,37 @@
   async function verificarIntegridade() {
     if (!_config.verificarIntegridade) return true;
 
-    try {
-      // Lê o hash esperado do arquivo separado (não está dentro do bundle)
-      var hashResposta = await fetch(root.location.origin + root.location.pathname.replace(/[^/]*$/, '') + 'dist/app.bundle.hash', { cache: 'no-store' });
-      if (!hashResposta.ok) {
-        // Sem arquivo de hash não há como verificar. Não bloqueia: builds que
-        // não geram o bundle separado (APK legado / fonte direta) devem continuar
-        // funcionando. Apenas regista o evento para auditoria.
-        logSeguro('Arquivo de hash do bundle não encontrado — verificação ignorada');
-        return true;
-      }
-      var hashEsperado = (await hashResposta.text()).trim();
+    // v1.26.2 — FAIL-CLOSED em produção: um bundle modificado (ou sem hash)
+    // deve bloquear o arranque. Em desenvolvimento mantemos fail-open para
+    // não travar o ciclo de build/testes locais.
+    var producao = !!_config.modoProducao;
+    function falhar(motivo) {
+      logSeguro('Integridade: ' + motivo);
+      return !producao; // produção = false (bloqueia), dev = true
+    }
 
-      // Lê o próprio bundle via fetch e calcula o hash
-      var bundleResposta = await fetch(root.location.origin + root.location.pathname.replace(/[^/]*$/, '') + 'dist/app.bundle.js', { cache: 'no-store' });
-      if (!bundleResposta.ok) {
-        // Mesma lógica fail-open do hash: sem bundle separado, não bloqueia.
-        logSeguro('Bundle não encontrado para verificação — verificação ignorada');
-        return true;
-      }
+    try {
+      var base = root.location.origin === 'null'
+        ? ''
+        : root.location.origin + root.location.pathname.replace(/[^/]*$/, '');
+      var hashResposta = await fetch(base + 'dist/app.bundle.hash', { cache: 'no-store' });
+      if (!hashResposta.ok) return falhar('ficheiro de hash ausente');
+
+      var hashEsperado = (await hashResposta.text()).trim();
+      var bundleResposta = await fetch(base + 'dist/app.bundle.js', { cache: 'no-store' });
+      if (!bundleResposta.ok) return falhar('bundle ausente');
+
       var dados = await bundleResposta.arrayBuffer();
       var hashBuffer = await crypto.subtle.digest('SHA-256', dados);
-      var hashArray = Array.from(new Uint8Array(hashBuffer));
-      var hashCalculado = hashArray.map(function (b) {
+      var hashCalculado = Array.from(new Uint8Array(hashBuffer)).map(function (b) {
         return b.toString(16).padStart(2, '0');
       }).join('');
 
-      if (hashCalculado !== hashEsperado) {
-        // v1.17.1 — fail-open: o hash pode divergir legítimamente porque o
-        // hook before_build re-bundleia o app e gera um novo hash. Registamos
-        // para auditoria, mas não travamos o uso do app.
-        logSeguro('Hash do bundle divergente — verificação ignorada (auditoria)');
-        return true;
-      }
+      if (hashCalculado !== hashEsperado) return falhar('hash divergente — bundle possivelmente adulterado');
+      return true;
     } catch (e) {
-      // Em file:// o fetch pode falhar
-      if (_config.modoProducao) {
-        logSeguro('Não foi possível verificar integridade: ' + (e && e.message));
-        // Não bloqueia por erro de rede em file://, apenas registra
-      } else {
-        logSeguro('Não foi possível verificar integridade via rede: ' + (e && e.message));
-      }
+      return falhar('erro ao verificar: ' + (e && e.message));
     }
-    return true;
   }
 
   // -----------------------------------------------------------------------

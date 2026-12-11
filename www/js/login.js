@@ -541,37 +541,39 @@
       window.Auth.renderHeaderChip();
     }
 
-    // Navega para dashboard do papel
-    var dashboardView = ROLE_META[normalizedRole].dashboardView;
-    setTimeout(function () {
-      setLoading(false);
-      hideLoginScreen();
-      window.App.navigate(dashboardView);
-      window.App.toast(
-        `Bem-vindo, ${user.username} (${ROLE_META[normalizedRole].label})`,
-        'success'
-      );
+    // v1.26.3 — GERAR O JWT PRIMEIRO: o router exige isSessionFresh() e,
+    // se o token ainda não existir, volta ao login (loop de inicialização).
+    var tokenPromise =
+      window.Auth && typeof window.Auth.createSessionToken === 'function'
+        ? window.Auth.createSessionToken(window.App.state.currentUser).then(function (token) {
+            if (typeof window.Auth.setSessionToken === 'function') {
+              window.Auth.setSessionToken(token);
+            }
+          }).catch(function () {})
+        : Promise.resolve();
 
-      // Refresh específico do papel
-      if (normalizedRole === 'lojista' && window.Products) window.Products.onShow();
-      if (normalizedRole === 'admin' && window.Settings) window.Settings.onShow();
-      if (window.App.refreshStockAlert) window.App.refreshStockAlert(true);
-    }, 300);
+    // Navega para dashboard do papel só depois de o JWT estar gravado.
+    var dashboardView = ROLE_META[normalizedRole].dashboardView;
+    tokenPromise.then(function () {
+      setTimeout(function () {
+        setLoading(false);
+        hideLoginScreen();
+        window.App.navigate(dashboardView);
+        window.App.toast(
+          `Bem-vindo, ${user.username} (${ROLE_META[normalizedRole].label})`,
+          'success'
+        );
+
+        // Refresh específico do papel
+        if (normalizedRole === 'lojista' && window.Products) window.Products.onShow();
+        if (normalizedRole === 'admin' && window.Settings) window.Settings.onShow();
+        if (window.App.refreshStockAlert) window.App.refreshStockAlert(true);
+      }, 300);
+    });
 
     // Inicia temporizador de inatividade para timeout de sessão
     if (window.Auth && typeof window.Auth.startSessionTimeout === 'function') {
       window.Auth.startSessionTimeout();
-    }
-
-    // Gera e armazena JWT de sessão
-    if (window.Auth && typeof window.Auth.createSessionToken === 'function') {
-      window.Auth.createSessionToken(window.App.state.currentUser).then(function (token) {
-        try {
-          localStorage.setItem(JWT_TOKEN_KEY, token);
-        } catch (_) {}
-      }).catch(function () {
-        // falha silenciosa na criação do token
-      });
     }
   }
 
@@ -845,6 +847,11 @@
       window.CryptoNexFatura.destroy();
     }
     window.App.state.currentUser = null;
+    // v1.26.2 — apagar também o JWT e o segredo usado para o assinar.
+    if (window.Auth && typeof window.Auth.clearSessionToken === 'function') {
+      window.Auth.clearSessionToken();
+    }
+    try { localStorage.removeItem('nexfatura_jwt_secret'); } catch (_) {}
     localStorage.removeItem('nexfatura_last_role');
     localStorage.removeItem('nexfatura_last_user');
     // Esconde app principal

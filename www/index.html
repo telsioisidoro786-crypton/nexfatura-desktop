@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="format-detection" content="telephone=no">
 <!-- CSP: sem 'unsafe-inline' (scripts movidos para módulos), rede limitada ao manifesto OTA e tiles OSM -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob: gap:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: content:; connect-src 'self' http://127.0.0.1:8788 http://127.0.0.1:8787 https://telsioisidoro786-crypton.github.io https://tile.openstreetmap.org http://127.0.0.1:8787 https://api.frankfurter.dev https://nominatim.openstreetmap.org; object-src 'none'; frame-src 'none'; worker-src 'self' blob:; base-uri 'self'; form-action 'self';"><link rel="icon" type="image/png" href="img/icon.png">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob: gap:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: content:; connect-src 'self' http://127.0.0.1:8788 http://127.0.0.1:8787 http: https: https://telsioisidoro786-crypton.github.io https://tile.openstreetmap.org http://127.0.0.1:8787 https://api.frankfurter.dev https://nominatim.openstreetmap.org; object-src 'none'; frame-src 'none'; worker-src 'self' blob:; base-uri 'self'; form-action 'self';"><link rel="icon" type="image/png" href="img/icon.png">
 <link rel="apple-touch-icon" href="img/icon.png">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#16213e">
@@ -28,12 +28,19 @@
   <pre id="error-content" style="margin:0; white-space:pre-wrap; word-break:break-all;"></pre>
 </div>
 
-<!-- Loading Indicator -->
-<div id="app-loading" style="position:fixed; top:0; left:0; width:100%; height:100%; background:#09090B; display:flex; align-items:center; justify-content:center; z-index:99998; flex-direction:column; color:white; font-family:system-ui; gap:15px;">
-  <div style="width:50px; height:50px; border:3px solid rgba(114,114,120,0.18); border-top-color:#059669; border-radius:50%; animation:spin 1s linear infinite;"></div>
-  <div style="font-size:18px; font-weight:600;">NexFatura</div>
-  <div style="font-size:13px; color:#94a3b8;" id="loading-status">A carregar...</div>
-  <style>@keyframes spin { to { transform: rotate(360deg); } }</style>
+<!-- Motion Presentation (v1.26.3) — subtitui o spinner genérico -->
+<div id="app-loading" class="motion-intro" aria-hidden="true">
+  <div class="motion-intro-glow"></div>
+  <div class="motion-intro-mark" id="mi-mark">
+    <svg viewBox="0 0 512 512" aria-hidden="true">
+      <rect width="512" height="512" rx="115" fill="#059669"/>
+      <path d="M140 392 V120 H196 L316 281 V120 H372 V392 H316 L196 231 V392 Z" fill="#fff"/>
+    </svg>
+  </div>
+  <div class="motion-intro-word" id="mi-word">NexFatura</div>
+  <div class="motion-intro-sub" id="mi-sub">Ponto de Venda Offline</div>
+  <div class="motion-intro-track"><div class="motion-intro-fill" id="mi-fill"></div></div>
+  <div class="motion-intro-status" id="loading-status">A preparar o sistema...</div>
 </div>
 
 <!-- ===================== TELA DE LOGIN ESTRUTURADA v1.12 ===================== -->

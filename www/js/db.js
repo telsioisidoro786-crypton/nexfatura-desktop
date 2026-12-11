@@ -454,9 +454,9 @@
     lowStockDefault: 5, // v1.14 — limiar global de stock baixo (0 = alertas off);
     //   produto com minStockThreshold 0/undefined usa este padrão.
     autoBackupEncrypted: false, // v1.15 — backup automático criptografado com PIN
-    // v1.26 — chave de recuperação do PIN (ofuscada em base64). Gerada no
-    // primeiro arranque por pin-recovery.js; visível só para o administrador.
-    recoveryKey: null,
+    // v1.26.3 — só o HASH PBKDF2 da chave de recuperação viaja no sync/backup.
+    // A chave em si fica cifrada (enc2:) no localStorage do dispositivo.
+    recoveryKeyHash: null,
   };
 
   var DEFAULT_ADMIN_USER = {
