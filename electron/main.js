@@ -12,6 +12,18 @@ const { autoUpdater } = require('electron-updater');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
+
+// v1.26.3 — verificação Ed25519 no processo principal (Node crypto),
+// fallback quando o WebCrypto do renderer não suporta o algoritmo.
+ipcMain.handle('nexfatura:verify-ed25519', async (_event, pubB64, corpoB64, sigB64) => {
+  try {
+    const pub = crypto.createPublicKey({
+      key: Buffer.from(pubB64, 'base64'), format: 'der', type: 'spki',
+    });
+    return crypto.verify(null, Buffer.from(corpoB64, 'utf8'), pub, Buffer.from(sigB64, 'base64url'));
+  } catch (_) { return false; }
+});
 
 const WWW = path.join(__dirname, '..', 'www');
 const PORTA = 8788;

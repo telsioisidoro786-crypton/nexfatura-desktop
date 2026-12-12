@@ -48,7 +48,7 @@ function verificarFicheiros() {
 function verificarElectron() {
   const main = fs.readFileSync(path.join(__dirname, 'electron', 'main.js'), 'utf8');
   const requires = [...main.matchAll(/require\(['"]([^'"]+)['"]\)/g)].map((m) => m[1]);
-  const nativos = ['electron', 'http', 'fs', 'path', 'electron-updater'];
+  const nativos = ['electron', 'http', 'fs', 'path', 'crypto', 'electron-updater'];
   const externos = requires.filter((r) => !nativos.includes(r) && !r.startsWith('.'));
   if (externos.length) throw new Error('Requires externos não declarados: ' + externos.join(', '));
   console.log('[smoke] requires do Electron OK');

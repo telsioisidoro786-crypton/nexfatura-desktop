@@ -72,6 +72,33 @@
     });
   }
 
+  /**
+   * v1.26.3 — verificação Ed25519 com fallback nativo no Desktop.
+   * O WebCrypto do renderer Electron pode não suportar Ed25519
+   * ("Algorithm Unrecognized name"); nesse caso usamos a ponte IPC
+   * window.Desktop.verifyEd25519 (Node crypto no processo principal).
+   */
+  function verifyEd25519(corpo, assinatura) {
+    var c = root.crypto;
+    function b64(s) { return Uint8Array.from(atob(s), function (ch) { return ch.charCodeAt(0); }); }
+    var webCrypto = null;
+    if (c && c.subtle) {
+      webCrypto = c.subtle
+        .importKey('spki', b64(ACTIVATION_PUBLIC_KEY_B64), { name: 'Ed25519' }, false, ['verify'])
+        .then(function (key) {
+          return c.subtle.verify('Ed25519', key, b64urlToBytes(assinatura), new TextEncoder().encode(corpo));
+        })
+        .catch(function () { return null; }); // null = tentar fallback
+    }
+    return Promise.resolve(webCrypto).then(function (r) {
+      if (r !== null) return r;
+      if (root.Desktop && typeof root.Desktop.verifyEd25519 === 'function') {
+        return root.Desktop.verifyEd25519(ACTIVATION_PUBLIC_KEY_B64, corpo, assinatura);
+      }
+      return false;
+    });
+  }
+
   /** Dados do token sem verificação criptográfica (conteúdo lido localmente). */
   Activation.info = function () {
     var t = Activation.token();
@@ -92,14 +119,7 @@
     if (!t) { _verificado = false; return Promise.resolve(false); }
     var partes = String(t).split('.');
     if (partes.length !== 2) { _verificado = false; return Promise.resolve(false); }
-    var c = root.crypto;
-    if (!c || !c.subtle) { _verificado = false; return Promise.resolve(false); }
-    function b64(s) { return Uint8Array.from(atob(s), function (ch) { return ch.charCodeAt(0); }); }
-    return c.subtle
-      .importKey('spki', b64(ACTIVATION_PUBLIC_KEY_B64), { name: 'Ed25519' }, false, ['verify'])
-      .then(function (key) {
-        return c.subtle.verify('Ed25519', key, b64urlToBytes(partes[1]), new TextEncoder().encode(partes[0]));
-      })
+    return verifyEd25519(partes[0], partes[1])
       .then(function (ok) {
         _verificado = !!ok;
         return _verificado;
@@ -159,16 +179,7 @@
     if (partes.length !== 2) return Promise.reject(new Error('Ficheiro de ativação inválido.'));
     var corpo = partes[0];
     var assinatura = partes[1];
-    var c = root.crypto;
-    if (!c || !c.subtle) return Promise.reject(new Error('WebCrypto indisponível neste dispositivo.'));
-
-    function b64(s) { return Uint8Array.from(atob(s), function (ch) { return ch.charCodeAt(0); }); }
-
-    return c.subtle
-      .importKey('spki', b64(ACTIVATION_PUBLIC_KEY_B64), { name: 'Ed25519' }, false, ['verify'])
-      .then(function (key) {
-        return c.subtle.verify('Ed25519', key, b64urlToBytes(assinatura), new TextEncoder().encode(corpo));
-      })
+    return verifyEd25519(corpo, assinatura)
       .then(function (valido) {
         if (!valido) throw new Error('Assinatura inválida — ficheiro alterado ou de outra versão.');
         var payload = JSON.parse(new TextDecoder().decode(b64urlToBytes(corpo)));

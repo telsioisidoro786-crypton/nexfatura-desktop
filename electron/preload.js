@@ -10,6 +10,11 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('Desktop', {
   isDesktop: true,
 
+  // v1.26.3 — verificação Ed25519 via Node crypto (fallback WebCrypto).
+  verifyEd25519: function (pubB64, corpoB64, sigB64) {
+    return ipcRenderer.invoke('nexfatura:verify-ed25519', pubB64, corpoB64, sigB64);
+  },
+
   /** Imprime o recibo usando o diálogo/driver do Windows. */
   imprimir: function (htmlOuTexto) {
     return new Promise(function (resolve, reject) {

@@ -5,6 +5,13 @@
 
 // Global Error Display (development only)
 if (typeof window !== 'undefined') {
+  // v1.26.3 — FAIL-SAFE: se o MotionIntro falhar por qualquer motivo,
+  // remover o overlay de carregamento após 4 s para nunca travar o app.
+  setTimeout(function () {
+    var el = document.getElementById('app-loading');
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+  }, 4000);
+
   window.addEventListener('error', function (e) {
     var display = document.getElementById('error-display');
     var content = document.getElementById('error-content');
