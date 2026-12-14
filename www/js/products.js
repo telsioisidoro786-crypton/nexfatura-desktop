@@ -100,14 +100,37 @@
         if (!btn || !els.list.contains(btn)) return;
         var acao = btn.getAttribute('data-action');
         var id = Number(btn.getAttribute('data-product-id'));
+        // v1.26.3 — 'edit' pode vir do container da linha (sem data-product-id);
+        // nesse caso usar o índice virtual para obter o produto.
+        if (!id && btn.dataset.virtualIndex != null) {
+          var vp = allProducts[Number(btn.dataset.virtualIndex)];
+          if (vp) id = vp.id;
+        }
         if (!id) return;
         e.stopPropagation();
         if (acao === 'inc') adjustStock(id, 1);
         else if (acao === 'dec') adjustStock(id, -1);
         else if (acao === 'history') showProductHistory(id);
         else if (acao === 'label') {
-          var p = allProductsCache.find(function (x) { return x.id === id; });
+          var p = allProducts.find(function (x) { return x.id === id; });
           if (p) openLabelQtyModal(p);
+        }
+        else if (acao === 'edit') {
+          var ep = allProducts.find(function (x) { return x.id === id; });
+          if (ep) openModal(ep);
+        }
+        else if (acao === 'delete') {
+          var dp = allProducts.find(function (x) { return x.id === id; });
+          if (dp && typeof App !== 'undefined' && App.confirm) {
+            App.confirm(App.t('products.delete.confirm'), function () {
+              db.products.delete(dp.id).then(function () {
+                App.toast(App.t('products.delete.success'), 'success');
+                refresh();
+              }).catch(function () {
+                App.toast(App.t('products.delete.error'), 'error');
+              });
+            });
+          }
         }
       });
     }
@@ -1093,7 +1116,7 @@
   function showProductHistory(product) {
     // v1.26 — aceita objeto ou ID (event delegation da lista virtual).
     if (typeof product !== 'object') {
-      product = allProductsCache.find(function (x) { return x.id === Number(product); });
+      product = allProducts.find(function (x) { return x.id === Number(product); });
       if (!product) return;
     }
     var modal = document.getElementById('product-history-modal');
@@ -1239,7 +1262,7 @@
       '<div class="product-row-tile" aria-hidden="true">' +
       escapeHtml((product.category || product.name || '?').charAt(0).toUpperCase()) +
       '</div>' +
-      '<div class="product-row-main" data-action="edit">' +
+      '<div class="product-row-main" data-action="edit" data-product-id="' + product.id + '">' +
       '<div class="product-row-name">' +
       escapeHtml(product.name) +
       (isLow ? ' <span class="tag-low">Stock baixo</span>' : '') +
@@ -1267,9 +1290,9 @@
       '</div>' +
       '<div class="product-row-tools">' +
       // v1.10 (F2) — botão Histórico abre a trilha de movimentos.
-      '<button type="button" class="row-tool" data-action="history" aria-label="Histórico de stock"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></button>' +
+      '<button type="button" class="row-tool" data-action="history" data-product-id="' + product.id + '" aria-label="Histórico de stock"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></button>' +
       // v4 — impressão rápida de etiquetas a partir da lista
-      '<button type="button" class="row-tool" data-action="label" aria-label="Imprimir etiquetas"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.83z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg></button>' +
+      '<button type="button" class="row-tool" data-action="label" data-product-id="' + product.id + '" aria-label="Imprimir etiquetas"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.83z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg></button>' +
       '</div>' +
       '</div>';
 

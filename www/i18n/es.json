@@ -408,6 +408,7 @@
   "settings.updates.status.latest": "Está en la última versión.",
   "settings.updates.status.available": "Nueva versión disponible: {0}",
   "settings.updates.status.error": "Error al buscar actualizaciones.",
+  "updates.check_failed": "Error al verificar actualizaciones.",
   "updates.signature_invalid": "Firma de actualización inválida — posible manipulación.",
   "updates.signature_missing": "Actualización sin firma digital.",
   "updates.crypto_unavailable": "Criptografía no disponible — no se puede verificar la firma.",

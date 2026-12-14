@@ -206,7 +206,7 @@
   Sync.pushNuvem = async function () {
     if (!prontos()) throw new Error('Ative a licença e faça login antes de sincronizar.');
     var snap = await criarSnapshot();
-    var r = await fetch(endpoint() + '/api/sync/push', {
+    var r = await fetchSync(endpoint() + '/api/sync/push', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -221,10 +221,23 @@
     return { ok: true, hash: b.hash };
   };
 
+  /** v1.26.3 — fetch de sync com erro orientativo (Failed to fetch → IP do PC). */
+  async function fetchSync(url, opcoes) {
+    try {
+      return await fetch(url, opcoes);
+    } catch (e) {
+      throw new Error(
+        'Não foi possível ligar ao painel em ' + endpoint() +
+        '. Confirme que o PC e o telemóvel estão na mesma rede, que o painel está ligado ' +
+        'e que em Definições → Servidor de Controlo está o IP do PC (ex.: http://192.168.1.10:8787), não 127.0.0.1.'
+      );
+    }
+  }
+
   Sync.pullNuvem = async function () {
     if (!prontos()) throw new Error('Ative a licença e faça login antes de sincronizar.');
     var url = endpoint() + '/api/sync/pull?installationId=' + encodeURIComponent(installationId());
-    var r = await fetch(url, { cache: 'no-store' });
+    var r = await fetchSync(url, { cache: 'no-store' });
     if (!r.ok) throw new Error('Falha ao receber (servidor ' + r.status + ').');
     var b = await r.json();
     if (!b.snapshot) return { ok: true, mudancas: 0, mensagem: 'Sem dados de outro dispositivo ainda.' };

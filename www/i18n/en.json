@@ -408,6 +408,7 @@
   "settings.updates.status.latest": "You are on the latest version.",
   "settings.updates.status.available": "New version available: {0}",
   "settings.updates.status.error": "Error checking for updates.",
+  "updates.check_failed": "Failed to check for updates.",
   "updates.signature_invalid": "Update signature invalid — possible tampering.",
   "updates.signature_missing": "Update missing digital signature.",
   "updates.crypto_unavailable": "Cryptography unavailable — cannot verify signature.",

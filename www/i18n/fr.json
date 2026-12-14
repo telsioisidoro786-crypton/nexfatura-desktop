@@ -408,6 +408,7 @@
   "settings.updates.status.latest": "Vous êtes sur la dernière version.",
   "settings.updates.status.available": "Nouvelle version disponible : {0}",
   "settings.updates.status.error": "Erreur lors de la vérification des mises à jour.",
+  "updates.check_failed": "Échec de la vérification des mises à jour.",
   "updates.signature_invalid": "Signature de mise à jour invalide — falsification possible.",
   "updates.signature_missing": "Mise à jour sans signature numérique.",
   "updates.crypto_unavailable": "Cryptographie indisponible — impossible de vérifier la signature.",

@@ -407,6 +407,7 @@
   "settings.updates.status.pending": "Verificação ainda não efetuada.",
   "settings.updates.status.latest": "Está na versão mais recente.",
   "settings.updates.status.available": "Nova versão disponível: {0}",
+  "updates.check_failed": "Falha ao verificar atualizações.",
   "updates.signature_invalid": "Assinatura da atualização inválida — possível adulteração.",
   "updates.signature_missing": "Atualização sem assinatura digital.",
   "updates.crypto_unavailable": "Criptografia indisponível — não é possível verificar assinatura.",

@@ -4455,6 +4455,28 @@ input[type='radio'] {
 .tour-card { animation: tour-in 0.4s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
 
 /* ================================================================
+   v1.26.3 — Utilizadores e PINs (layout próprio)
+   ================================================================ */
+.users-header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.users-header > button { flex: 1 1 auto; min-width: 130px; margin: 0 !important; }
+.users-list { display: flex; flex-direction: column; gap: 8px; }
+.user-row {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 8px; padding: 12px; border: 1px solid var(--color-border);
+  border-radius: var(--radius-md, 10px); background: var(--color-surface);
+}
+.user-row-main { flex: 1 1 60%; min-width: 0; }
+.user-row-name { font-weight: 600; font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.user-row-meta { font-size: 11px; color: var(--color-text-muted); margin-top: 4px; }
+.user-row-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.user-row-actions .btn { flex: 1 1 auto; min-width: 88px; }
+@media (max-width: 480px) {
+  .user-row-main { flex-basis: 100%; }
+  .user-row-actions { width: 100%; }
+  .user-row-actions .btn { flex: 1 1 30%; }
+}
+
+/* ================================================================
    v1.26.3 — Motion Presentation (ecrã de entrada)
    ================================================================ */
 .motion-intro {

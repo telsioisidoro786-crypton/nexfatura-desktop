@@ -1,5 +1,5 @@
 /**
- * auth.js �?" NexFatura v1.12
+ * auth.js ?" NexFatura v1.12
  * Gestão de Sessão e Controle de Acesso por Papel (RBAC)
  *
  * Papéis:
@@ -276,7 +276,7 @@
       cacheEls();
       validateRequiredElements();
       bindEvents();
-      // Não mostra lock screen aqui �?" login.js gerencia login inicial
+      // Não mostra lock screen aqui ?" login.js gerencia login inicial
       // Lock screen só aparece via Auth.maybeShowLock() ou botão de bloqueio
       // Renderizar chip do usuário no header
       renderHeaderChip();
@@ -438,7 +438,7 @@
 
     var currentUser = getUser();
     if (!currentUser) {
-      // Sem usuário logado �?" delega para login.js
+      // Sem usuário logado ?" delega para login.js
       lockScreenShown = false;
       if (window.Login && window.Login.showLoginScreen) {
         window.Login.showLoginScreen();
@@ -826,7 +826,7 @@
   Auth.renderHeaderChip = renderHeaderChip;
 
   // -----------------------------------------------------------------------
-  // Gestão de Usuários (Settings �?" apenas admin)
+  // Gestão de Usuários (Settings ?" apenas admin)
   // -----------------------------------------------------------------------
   Auth.renderUsersCard = renderUsersCard;
 
@@ -841,7 +841,7 @@
         els.usersList.innerHTML = '';
         users.forEach(function (u) {
           var row = document.createElement('div');
-          row.className = 'printer-row';
+          row.className = 'user-row';
           var currentUser = getUser();
           var self = currentUser && u.id === currentUser.id;
           var role = normalizeRole(u.role);
@@ -860,19 +860,19 @@
             : '';
 
           row.innerHTML =
-            '<div class="printer-row-main">' +
-            '<div class="printer-row-name">' +
+            '<div class="user-row-main">' +
+            '<div class="user-row-name">' +
             escapeHtml(u.username) +
             roleTag +
             activeTag +
             selfTag +
             branchTag +
             '</div>' +
-            '<div class="printer-row-meta">PIN �?��?��?��?�' +
-            (u.lastLoginAt ? ' · �sltimo: ' + formatDateShort(u.lastLoginAt) : '') +
+            '<div class="user-row-meta">PIN ????' +
+            (u.lastLoginAt ? ' · sÚltimo: ' + formatDateShort(u.lastLoginAt) : '') +
             '</div>' +
             '</div>' +
-            '<div class="printer-row-actions">' +
+            '<div class="user-row-actions">' +
             '<button type="button" class="btn btn-outline btn-sm" data-action="pin">' +
             (self ? 'Alterar Meu PIN' : 'Alterar PIN') +
             '</button>' +
@@ -993,7 +993,7 @@
           '</p>';
 
     var branchOptions =
-      '<option value="">�?" Loja padrão �?"</option>' +
+      '<option value="">?" Loja padrão ?"</option>' +
       '<option value="loja1">Loja 1</option>' +
       '<option value="loja2">Loja 2</option>' +
       '<option value="central">Central</option>';
@@ -1009,7 +1009,7 @@
       '</h2>' +
       (forced
         ? ''
-        : '<button type="button" class="icon-btn" data-action="close" aria-label="Fechar">�o</button>') +
+        : '<button type="button" class="icon-btn" data-action="close" aria-label="Fechar">o</button>') +
       '</div>' +
       '<form class="modal-form">' +
       (mode === 'new'
@@ -1145,11 +1145,11 @@
       confirmText: 'Excluir',
     }).then(function (ok) {
       if (!ok) return;
-      // Verifica se é último admin
+      // Verifica se é úÚltimo admin
       if (normalizeRole(user.role) === 'admin') {
         countActiveAdmins(user.id).then(function (n) {
           if (n === 0) {
-            App.toast('Não pode excluir o último administrador', 'error');
+            App.toast('Não pode excluir o úÚltimo administrador', 'error');
             return;
           }
           doDelete();

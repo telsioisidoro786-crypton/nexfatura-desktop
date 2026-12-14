@@ -547,7 +547,7 @@
 
       <!-- ---------- v5 — Gráfico de Vendas (SVG, sem bibliotecas) ---------- -->
       <div class="card">
-        <div class="settings-printers-header">
+        <div class="users-header">
           <h3 class="card-title" data-i18n="reports.sales_chart">Gráfico de Vendas</h3>
           <div class="tab-pill-row">
             <button id="reports-chart-tab-daily" type="button" class="tab-pill tab-pill-active" data-i18n="reports.14_days">14 dias</button>
@@ -1089,7 +1089,7 @@
 
   <!-- ===================== GESTÃO DE UTILIZADORES (SÓ ADMIN) ===================== -->
   <div class="card hidden" id="settings-users-card">
-    <div class="settings-printers-header">
+    <div class="users-header">
       <h2 class="card-title" data-i18n="settings.users.title">Utilizadores e PINs</h2>
       <button id="settings-add-user-btn" type="button" class="btn btn-outline btn-sm">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1098,7 +1098,7 @@
         </svg>
         <span data-i18n="settings.users.add">Adicionar</span>
       </button>
-      <button id="settings-reset-pin-btn" type="button" class="btn btn-outline btn-sm" style="margin-left:8px;">
+      <button id="settings-reset-pin-btn" type="button" class="btn btn-outline btn-sm" >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
           <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
@@ -1106,7 +1106,7 @@
         </svg>
         <span data-i18n="settings.users.reset_pin">Reset PIN</span>
       </button>
-      <button id="settings-recovery-key-btn" type="button" class="btn btn-outline btn-sm" style="margin-left:8px;">
+      <button id="settings-recovery-key-btn" type="button" class="btn btn-outline btn-sm" >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M15 7a2 2 0 0 1 2 2m4 0a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6 6 6 0 0 1 6-6h6a6 6 0 0 1 6 6z"/><path d="M12 12v4"/>
         </svg>
@@ -1114,12 +1114,12 @@
       </button>
     </div>
     <p class="card-subtitle" data-i18n="settings.users.desc">Administrador tem acesso total. Caixista opera apenas a venda e os clientes.</p>
-    <div id="settings-users-list" class="printers-list"></div>
+    <div id="settings-users-list" class="users-list"></div>
         <p id="settings-users-empty" class="empty-hint hidden" data-i18n="settings.users.empty">Sem utilizadores.</p>
   </div>
 
   <div class="card">
-    <div class="settings-printers-header">
+    <div class="users-header">
       <h2 class="card-title" data-i18n="settings.printers.title">Impressoras</h2>
           <button id="settings-add-printer-btn" type="button" class="btn btn-outline btn-sm">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
