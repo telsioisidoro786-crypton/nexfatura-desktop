@@ -1403,6 +1403,23 @@
 
   function onSyncNow() {
     if (!window.Sync) return statusSync('Módulo de sincronização indisponível.', 'erro');
+
+    // v1.26.3 — no APK, 127.0.0.1 é o próprio telemóvel, nunca o PC.
+    // Orientar o utilizador a configurar o IP do PC antes de tentar.
+    var endpoint = window.Activation && typeof window.Activation.endpoint === 'function'
+      ? window.Activation.endpoint() : '';
+    if (/^https?:\/\/127\.0\.0\.1(?:\D|$)/i.test(endpoint) && window.cordova) {
+      statusSync('Configure primeiro o IP do PC em "Servidor de Controlo" (ex.: http://192.168.1.10:8787). 127.0.0.1 é o próprio telemóvel.', 'erro');
+      try {
+        if (els.controlUrlInput) {
+          els.controlUrlInput.value = '';
+          els.controlUrlInput.placeholder = 'http://IP_DO_PC:8787';
+          els.controlUrlInput.focus();
+        }
+      } catch (_) {}
+      return;
+    }
+
     statusSync('A sincronizar…');
     window.Sync.sincronizar()
       .then(function (r) {
