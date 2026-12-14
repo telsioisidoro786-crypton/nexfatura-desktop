@@ -364,50 +364,25 @@
   }
 
   function executeScanner() {
-    // Verifica se está em um dispositivo móvel
-    var isMobile = /Android|iPhone|iPad|iPod|BlackBerry|Opera Mini|IEMobile/i.test(
-      navigator.userAgent
-    );
-
-    // Verifica se o plugin nativo está realmente disponível
-    var hasNativePlugin =
-      window.cordova &&
-      cordova.plugins &&
-      cordova.plugins.barcodeScanner &&
-      typeof cordova.plugins.barcodeScanner.scan === 'function';
-
-    // A) Usa plugin nativo APENAS em dispositivo móvel COM plugin disponível
-    if (isMobile && hasNativePlugin) {
-      console.log('Usando scanner nativo');
-      cordova.plugins.barcodeScanner.scan(
-        function (result) {
-          if (!result.cancelled && result.text) {
-            onBarcodeDecoded(result.text);
-          }
-        },
-        function (error) {
-          console.error('Erro no Scanner Cordova:', error);
-          App.toast(App.t('scanner.native_error'), 'error');
-          startLiveScanner();
-        },
-        {
-          preferFrontCamera: false,
-          showFlipCameraButton: true,
-          showTorchButton: true,
-          torchOn: false,
-          prompt: 'Posicione o código de barras dentro da área de leitura',
-          resultDisplayDuration: 500,
-          formats: 'EAN_13,EAN_8,CODE_128,QR_CODE,UPC_A,UPC_E',
-          orientation: 'portrait',
-          disableAnimations: true,
-          disableSuccessBeep: false,
+    // v1.26.3 — usar o módulo unificado BarcodeScannerMLKit, que prefere
+    // o plugin ML Kit (declarado no manifest) em vez do phonegap legado
+    // cuja atividade nativa CaptureActivity NÃO está declarada — chamá-lo
+    // diretamente provocava ActivityNotFoundException e fechava o app.
+    if (window.BarcodeScannerMLKit && typeof window.BarcodeScannerMLKit.scanNative === 'function') {
+      window.BarcodeScannerMLKit.scanNative().then(function (result) {
+        if (result && !result.cancelled && result.text) {
+          onBarcodeDecoded(result.text);
         }
-      );
+      }).catch(function (err) {
+        App.toast(App.t('scanner.native_error'), 'error');
+        // Não reabrir a câmara automaticamente: pode ainda estar ocupada
+        // pela atividade nativa que falhou. O botão de scan continua disponível.
+        console.warn('[Scanner] fallback não automático:', err && err.message);
+      });
       return;
     }
 
-    // B) Fallback: HTML5/QrCode
-    console.log('Usando scanner HTML5');
+    // Fallback HTML5/QrCode (sem plugin nativo)
     startLiveScanner();
   }
 

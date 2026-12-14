@@ -363,53 +363,17 @@
   }
 
   function executeProductScanner(onSuccessCallback) {
-    // Verifica se está em um dispositivo móvel
-    var isMobile = /Android|iPhone|iPad|iPod|BlackBerry|Opera Mini|IEMobile/i.test(
-      navigator.userAgent
-    );
-
-    // Verifica se o plugin nativo está realmente disponível
-    var hasNativePlugin =
-      window.cordova &&
-      cordova.plugins &&
-      cordova.plugins.barcodeScanner &&
-      typeof cordova.plugins.barcodeScanner.scan === 'function';
-
-    // A) Usa plugin nativo APENAS em dispositivo móvel COM plugin disponível
-    if (isMobile && hasNativePlugin) {
-      console.log('Usando scanner nativo no formulário de produtos');
-      cordova.plugins.barcodeScanner.scan(
-        function (result) {
-          if (!result.cancelled && result.text) {
-            onSuccessCallback(result.text);
-          }
-        },
-        function (error) {
-          console.error('Erro no Scanner Cordova:', error);
-          App.toast(App.t('products.scanner.native_error'), 'error');
-          startProductHtml5Scanner(onSuccessCallback);
-        },
-        {
-          prompt: 'Posicione o código de barras no centro',
-          formats:
-            'EAN_13,EAN_8,CODE_128,QR_CODE,UPC_A,UPC_E,CODE_39,ITF,CODABAR,CODE_93,DATA_MATRIX,PDF_417',
-          orientation: 'portrait',
-          preferFrontCamera: false,
-          showFlipCameraButton: true,
-          showTorchButton: true,
-        }
-      );
+    // v1.26.3 — usar o módulo unificado (prefere ML Kit); ver pdv.js.
+    if (window.BarcodeScannerMLKit && typeof window.BarcodeScannerMLKit.scanNative === 'function') {
+      window.BarcodeScannerMLKit.scanNative().then(function (result) {
+        if (result && !result.cancelled && result.text) onSuccessCallback(result.text);
+      }).catch(function (err) {
+        App.toast(App.t('scanner.native_error'), 'error');
+      });
       return;
     }
-
-    // B) Fallback: HTML5/QrCode ou ZXing
-    console.log('Usando scanner alternativo no formulário de produtos');
     startProductHtml5Scanner(onSuccessCallback);
   }
-
-  // ================================================================
-  // startProductHtml5Scanner - COM CARREGAMENTO DINÂMICO
-  // ================================================================
 
   function startProductHtml5Scanner(onSuccessCallback) {
     if (typeof window.Html5Qrcode !== 'undefined') {
