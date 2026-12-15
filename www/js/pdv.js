@@ -749,6 +749,8 @@
   // Checkout bottom sheet
   // -----------------------------------------------------------------------
   function openCartSheet() {
+    // v1.26.3 — repor o botão ao reabrir (cobre BACK/swipe dismiss).
+    if (els.finalizeBtn) els.finalizeBtn.disabled = false;
     if (App.state.cart.length === 0) return;
     renderCartSheet();
     els.cartSheet.classList.remove('hidden');
@@ -1120,8 +1122,12 @@
       };
       if (!data.name || !data.phone || !data.address || !data.itemsText) {
         App.toast(App.t('deliveries.fill_required'), 'error');
+        // v1.26.3 — reativar: sem isto o botão fica preso desabilitado.
+        if (els.finalizeBtn) els.finalizeBtn.disabled = false;
         return;
       }
+      // v1.26.3 — reativar antes de fechar; startSale() volta a travar.
+      if (els.finalizeBtn) els.finalizeBtn.disabled = false;
       closeOverlay();
       onConfirm(data);
     });

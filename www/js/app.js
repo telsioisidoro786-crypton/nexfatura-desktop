@@ -31,8 +31,8 @@ var App = {
   ],
   updateConfig: {
     manifestUrl: 'https://telsioisidoro786-crypton.github.io/nexfatura-updates/update.json',
-    version: '1.26.2',
-    versionCode: 12602,
+    version: '1.26.3',
+    versionCode: 12603,
     checkIntervalMs: 24 * 60 * 60 * 1000,
     otaPublicKey: '6WMGAW44RVcmarZqLfbGN/Ee6WQsA5YENvyxL4MxfXw=',
   },
@@ -1132,7 +1132,7 @@ function initTabSubmenu() {
 App.navigate = function (viewName) {
   if (App.views.indexOf(viewName) === -1) viewName = 'pdv';
 
-  // v1.26.2 a verificaaao SaNCRONA (exp) no router; a assinatura completa
+  // v1.26.3 a verificaaao SaNCRONA (exp) no router; a assinatura completa
   // já foi verificada no boot por getSessionPayload().
   if (window.Auth && typeof window.Auth.isSessionFresh === 'function') {
     var tokenValido = window.Auth.isSessionFresh();
