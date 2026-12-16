@@ -31,8 +31,8 @@ var App = {
   ],
   updateConfig: {
     manifestUrl: 'https://telsioisidoro786-crypton.github.io/nexfatura-updates/update.json',
-    version: '1.26.3',
-    versionCode: 12603,
+    version: '1.27.0',
+    versionCode: 12700,
     checkIntervalMs: 24 * 60 * 60 * 1000,
     otaPublicKey: '6WMGAW44RVcmarZqLfbGN/Ee6WQsA5YENvyxL4MxfXw=',
   },
@@ -386,9 +386,20 @@ App.saveFileSilent = function (subfolder, filename, contents, mimeType) {
 // ================================================================
 // ATUALIZAaaES PRIVADAS (APK hospedado no GitHub Pages)
 // ================================================================
+// v1.27.0 — pinning de domínio: só HTTPS e hosts conhecidos podem servir updates.
+// Mesmo que um atacante assine um manifesto com a chave pública (que está no
+// bundle), não pode hospedá-lo noutro domínio.
+var OTA_HOSTS_PERMITIDOS = [
+  'telsioisidoro786-crypton.github.io',
+  'localhost',
+  '127.0.0.1',
+];
 function isSafeHttpsUrl(value) {
   try {
-    return new URL(value).protocol === 'https:';
+    var u = new URL(value);
+    if (u.protocol !== 'https:') return false;
+    if (OTA_HOSTS_PERMITIDOS.indexOf(u.hostname) === -1) return false;
+    return true;
   } catch (err) {
     return false;
   }
@@ -476,19 +487,19 @@ App.setAutoUpdateCheck = function (enabled) {
 
 App.checkForUpdates = function (showFeedback) {
   if (!isSafeHttpsUrl(App.updateConfig.manifestUrl)) {
-    return Promise.reject(new Error('O endereao de atualizaaao não a HTTPS.'));
+    return Promise.reject(new Error('O endereço de atualização não a HTTPS.'));
   }
-  updateStatus('A verificar atualizaaaesa', 'checking');
+  updateStatus('A verificar atualizações', 'checking');
   return fetch(App.updateConfig.manifestUrl, { cache: 'no-store' })
     .then(function (response) {
       if (!response.ok) throw new Error(`Servidor respondeu ${response.status}.`);
       return response.json();
     })
     .then(function (update) {
-      if (!validUpdate(update)) throw new Error('O manifesto de atualizaaao a invalido.');
+      if (!validUpdate(update)) throw new Error('O manifesto de atualização a invalido.');
       return verifyOTASignature(update).then(function () {
         if (update.versionCode <= App.updateConfig.versionCode) {
-          updateStatus('A aplicaaao está atualizada.', 'success');
+          updateStatus('A aplicação está atualizada.', 'success');
           if (showFeedback) App.toast(App.t('updates.already_latest'), 'success');
           return null;
         }
@@ -542,7 +553,7 @@ App.downloadAndInstallUpdate = function (update, overlay) {
   var progressText = progress.querySelector('p');
   button.disabled = true;
   progress.classList.remove('hidden');
-  progressText.textContent = 'A transferir atualizaaaoa';
+  progressText.textContent = 'A transferir atualizaçãoa';
   fetch(update.downloadUrl, { cache: 'no-store' })
     .then(function (response) {
       if (!response.ok) throw new Error('Não foi possavel baixar o APK.');
@@ -563,7 +574,7 @@ App.downloadAndInstallUpdate = function (update, overlay) {
         !window.cordova.plugins ||
         !window.cordova.plugins.fileOpener2
       ) {
-        throw new Error('O instalador nativo não está disponível nesta versao da aplicaaao.');
+        throw new Error('O instalador nativo não está disponível nesta versao da aplicação.');
       }
       return getAppStorageDirectoryEntry().then(function (dirEntry) {
         return writeFileToCordova(
@@ -588,7 +599,7 @@ App.downloadAndInstallUpdate = function (update, overlay) {
       App.toast(App.t('updates.install_confirm'), 'success');
     })
     .catch(function (err) {
-      console.error('Falha ao instalar atualizaaao:', err);
+      console.error('Falha ao instalar atualização:', err);
       progress.classList.add('hidden');
       button.disabled = false;
       App.toast(err.message || App.t('updates.install_failed'), 'error');
@@ -1132,7 +1143,7 @@ function initTabSubmenu() {
 App.navigate = function (viewName) {
   if (App.views.indexOf(viewName) === -1) viewName = 'pdv';
 
-  // v1.26.3 a verificaaao SaNCRONA (exp) no router; a assinatura completa
+  // v1.27.0 a verificação SaNCRONA (exp) no router; a assinatura completa
   // já foi verificada no boot por getSessionPayload().
   if (window.Auth && typeof window.Auth.isSessionFresh === 'function') {
     var tokenValido = window.Auth.isSessionFresh();
@@ -1342,7 +1353,7 @@ export function boot() {
         if (loadingEl) {
           loadingEl.innerHTML =
             '<div style="color:#ff6b6b; text-align:center; padding:20px;">' +
-            '<h3>Erro ao iniciar aplicaaao</h3>' +
+            '<h3>Erro ao iniciar aplicação</h3>' +
             '<p>O carregamento demorou mais que o esperado.</p>' +
             '<button onclick="location.reload()" class="btn btn-primary" style="margin-top:16px;">Recarregar</button>' +
             '</div>';

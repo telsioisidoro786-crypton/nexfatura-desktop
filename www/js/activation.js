@@ -66,6 +66,15 @@
     return s ? s.getItem(KEY_TOKEN) : null;
   };
 
+  /** v1.27.0 — gravar token no Keystore/Keychain (com fallback). */
+  Activation.saveToken = function (token) {
+    var s = ls();
+    if (s) s.setItem(KEY_TOKEN, token); // compatibilidade / leitura síncrona
+    if (root.SecureStore && root.SecureStore.set) {
+      root.SecureStore.set('nexfatura_activation_token', token).catch(function () {});
+    }
+  };
+
   function b64urlToBytes(s) {
     return Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), function (ch) {
       return ch.charCodeAt(0);
@@ -195,7 +204,7 @@
         // Token assinado com Ed25519 — formato payload.assinatura.
         var token = corpo + '.' + assinatura;
         var s = ls();
-        if (s) s.setItem(KEY_TOKEN, token);
+        Activation.saveToken(token);
         _verificado = true;
         Activation.hideOverlay();
         root.dispatchEvent && root.dispatchEvent(new CustomEvent('nexfatura:activated', {
@@ -229,7 +238,7 @@
       .then(function (r) {
         if (!r.ok || !r.body.ok) throw new Error(r.body.reason || 'Ativação recusada.');
         var s = ls();
-        if (s) s.setItem(KEY_TOKEN, r.body.activationToken);
+        Activation.saveToken(r.body.activationToken);
         _verificado = true;
         Activation.hideOverlay();
         root.dispatchEvent && root.dispatchEvent(new CustomEvent('nexfatura:activated', { detail: r.body }));

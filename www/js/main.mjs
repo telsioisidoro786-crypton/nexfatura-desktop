@@ -25,6 +25,7 @@ import './privacy.js';
 import './cloud-sync.js';
 
 // 1e-b. v1.18 — Licenciamento e telemetria (NexFatura Control)
+import './secure-store.js'; // v1.27.0 — Keystore/Keychain para tokens
 import './activation.js';
 import './telemetry.js';
 import './sync.js';
