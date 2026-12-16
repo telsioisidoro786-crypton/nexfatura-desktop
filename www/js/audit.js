@@ -66,7 +66,12 @@
       viewName: opts.viewName || null,
       table: opts.table || null,
       recordId: opts.recordId || null,
-      details: opts.details ? JSON.stringify(opts.details) : null,
+      // v1.27.1 — cifrar detalhes sensíveis (IPs, ações) em repouso.
+      details: opts.details
+        ? (root.SyncCrypto && root.SyncCrypto.encrypt
+            ? root.SyncCrypto.encrypt(JSON.stringify(opts.details))
+            : JSON.stringify(opts.details))
+        : null,
       createdAt: nowIso(),
     };
 
@@ -134,7 +139,16 @@
         if (opts.limit && opts.limit > 0) {
           filtered = filtered.slice(0, opts.limit);
         }
-        return filtered;
+        // v1.27.1 — descifrar detalhes para leitura legítima.
+        return filtered.map(function (e) {
+          var copia = Object.assign({}, e);
+          if (copia.details && root.SyncCrypto && root.SyncCrypto.isEncrypted &&
+              root.SyncCrypto.isEncrypted(copia.details)) {
+            var claro = root.SyncCrypto.decrypt(copia.details);
+            try { copia.details = JSON.parse(claro); } catch (_) { copia.details = claro; }
+          }
+          return copia;
+        });
       });
   };
 

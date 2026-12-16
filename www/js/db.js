@@ -457,6 +457,9 @@
     // v1.26.3 — só o HASH PBKDF2 da chave de recuperação viaja no sync/backup.
     // A chave em si fica cifrada (enc2:) no localStorage do dispositivo.
     recoveryKeyHash: null,
+    // v1.27.1 — lockout progressivo espelhado (resiste a limpeza de storage).
+    recoveryFails: 0,
+    recoveryBlockedUntil: 0,
   };
 
   var DEFAULT_ADMIN_USER = {

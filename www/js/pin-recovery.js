@@ -98,12 +98,34 @@
   // Lockout progressivo
   // -------------------------------------------------------------------------
   function bloqueioAte() {
-    try { return Number(root.localStorage.getItem(BLOQUEIO_KEY)) || 0; }
-    catch (_) { return 0; }
+    var v = 0;
+    try { v = Number(root.localStorage.getItem(BLOQUEIO_KEY)) || 0; } catch (_) {}
+    // Se o localStorage foi limpo, usar o valor em cache carregado no boot.
+    return v || _bloqueioDb || 0;
   }
+  var _bloqueioDb = 0;
+  var _failsDb = 0;
+
+  /** v1.27.1 — carregar contador da Dexie no boot (resiste a limpeza de storage). */
+  Recovery.syncLockoutFromDb = function () {
+    if (!root.getSettings) return Promise.resolve();
+    return root.getSettings().then(function (s) {
+      _bloqueioDb = Number(s && s.recoveryBlockedUntil) || 0;
+      _failsDb = Number(s && s.recoveryFails) || 0;
+      try {
+        if (_failsDb && !root.localStorage.getItem(TENTATIVAS_KEY)) {
+          root.localStorage.setItem(TENTATIVAS_KEY, String(_failsDb));
+        }
+        if (_bloqueioDb && !root.localStorage.getItem(BLOQUEIO_KEY)) {
+          root.localStorage.setItem(BLOQUEIO_KEY, String(_bloqueioDb));
+        }
+      } catch (_) {}
+    }).catch(function () {});
+  };
   function falhas() {
-    try { return Number(root.localStorage.getItem(TENTATIVAS_KEY)) || 0; }
-    catch (_) { return 0; }
+    var v = 0;
+    try { v = Number(root.localStorage.getItem(TENTATIVAS_KEY)) || 0; } catch (_) {}
+    return v || _failsDb || 0;
   }
   function registarFalha() {
     var n = falhas() + 1;
@@ -112,6 +134,13 @@
       root.localStorage.setItem(TENTATIVAS_KEY, String(n));
       root.localStorage.setItem(BLOQUEIO_KEY, String(Date.now() + janela));
     } catch (_) {}
+    // v1.27.1 — espelho na Dexie: limpar o localStorage não repõe as tentativas.
+    if (root.db && root.db.settings) {
+      root.db.settings.update(1, {
+        recoveryFails: n,
+        recoveryBlockedUntil: Date.now() + janela,
+      }).catch(function () {});
+    }
     return Math.ceil(janela / 1000);
   }
   function limparFalhas() {
@@ -119,6 +148,9 @@
       root.localStorage.removeItem(TENTATIVAS_KEY);
       root.localStorage.removeItem(BLOQUEIO_KEY);
     } catch (_) {}
+    if (root.db && root.db.settings) {
+      root.db.settings.update(1, { recoveryFails: 0, recoveryBlockedUntil: 0 }).catch(function () {});
+    }
   }
 
   /**

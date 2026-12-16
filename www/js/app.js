@@ -31,8 +31,8 @@ var App = {
   ],
   updateConfig: {
     manifestUrl: 'https://telsioisidoro786-crypton.github.io/nexfatura-updates/update.json',
-    version: '1.27.0',
-    versionCode: 12700,
+    version: '1.27.1',
+    versionCode: 12701,
     checkIntervalMs: 24 * 60 * 60 * 1000,
     otaPublicKey: '6WMGAW44RVcmarZqLfbGN/Ee6WQsA5YENvyxL4MxfXw=',
   },
@@ -386,7 +386,7 @@ App.saveFileSilent = function (subfolder, filename, contents, mimeType) {
 // ================================================================
 // ATUALIZAaaES PRIVADAS (APK hospedado no GitHub Pages)
 // ================================================================
-// v1.27.0 — pinning de domínio: só HTTPS e hosts conhecidos podem servir updates.
+// v1.27.1 — pinning de domínio: só HTTPS e hosts conhecidos podem servir updates.
 // Mesmo que um atacante assine um manifesto com a chave pública (que está no
 // bundle), não pode hospedá-lo noutro domínio.
 var OTA_HOSTS_PERMITIDOS = [
@@ -1143,7 +1143,7 @@ function initTabSubmenu() {
 App.navigate = function (viewName) {
   if (App.views.indexOf(viewName) === -1) viewName = 'pdv';
 
-  // v1.27.0 a verificação SaNCRONA (exp) no router; a assinatura completa
+  // v1.27.1 a verificação SaNCRONA (exp) no router; a assinatura completa
   // já foi verificada no boot por getSessionPayload().
   if (window.Auth && typeof window.Auth.isSessionFresh === 'function') {
     var tokenValido = window.Auth.isSessionFresh();
@@ -1436,11 +1436,17 @@ export function boot() {
         });
       }
 
-      // v1.26 a garantir que a chave de recuperaaao do PIN existe desde o
+      // v1.26 a garantir que a chave de recuperação do PIN existe desde o
       // primeiro arranque, para "Esqueci o PIN" funcionar mesmo antes do login.
       if (window.PinRecovery && typeof window.PinRecovery.ensure === 'function') {
         chain = chain.then(function () {
           return window.PinRecovery.ensure().catch(function () {});
+        });
+        // v1.27.1 — restaurar contador de lockout da Dexie no boot.
+        chain = chain.then(function () {
+          if (typeof window.PinRecovery.syncLockoutFromDb === 'function') {
+            return window.PinRecovery.syncLockoutFromDb().catch(function () {});
+          }
         });
       }
 
