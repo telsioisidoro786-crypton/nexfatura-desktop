@@ -31,8 +31,8 @@ var App = {
   ],
   updateConfig: {
     manifestUrl: 'https://telsioisidoro786-crypton.github.io/nexfatura-updates/update.json',
-    version: '1.27.3',
-    versionCode: 12703,
+    version: '1.27.4',
+    versionCode: 12704,
     checkIntervalMs: 24 * 60 * 60 * 1000,
     otaPublicKey: '6WMGAW44RVcmarZqLfbGN/Ee6WQsA5YENvyxL4MxfXw=',
   },
@@ -386,7 +386,7 @@ App.saveFileSilent = function (subfolder, filename, contents, mimeType) {
 // ================================================================
 // ATUALIZAaaES PRIVADAS (APK hospedado no GitHub Pages)
 // ================================================================
-// v1.27.3 — pinning de domínio: só HTTPS e hosts conhecidos podem servir updates.
+// v1.27.4 — pinning de domínio: só HTTPS e hosts conhecidos podem servir updates.
 // Mesmo que um atacante assine um manifesto com a chave pública (que está no
 // bundle), não pode hospedá-lo noutro domínio.
 var OTA_HOSTS_PERMITIDOS = [
@@ -1143,7 +1143,7 @@ function initTabSubmenu() {
 App.navigate = function (viewName) {
   if (App.views.indexOf(viewName) === -1) viewName = 'pdv';
 
-  // v1.27.3 a verificação SaNCRONA (exp) no router; a assinatura completa
+  // v1.27.4 a verificação SaNCRONA (exp) no router; a assinatura completa
   // já foi verificada no boot por getSessionPayload().
   if (window.Auth && typeof window.Auth.isSessionFresh === 'function') {
     var tokenValido = window.Auth.isSessionFresh();
@@ -1442,7 +1442,7 @@ export function boot() {
         chain = chain.then(function () {
           return window.PinRecovery.ensure().catch(function () {});
         });
-        // v1.27.3 — restaurar contador de lockout da Dexie no boot.
+        // v1.27.4 — restaurar contador de lockout da Dexie no boot.
         chain = chain.then(function () {
           if (typeof window.PinRecovery.syncLockoutFromDb === 'function') {
             return window.PinRecovery.syncLockoutFromDb().catch(function () {});
