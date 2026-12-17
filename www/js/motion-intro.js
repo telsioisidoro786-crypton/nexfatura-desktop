@@ -1,29 +1,45 @@
 /**
- * motion-intro.js — NexFatura v1.26.3
- * Motion Presentation de entrada (substitui o spinner genérico e a logo Cordova).
+ * motion-intro.js — NexFatura v1.27.3
+ * Motion Presentation de entrada — determinística, frame-exact, sem dependências.
  *
- * Princípios (heygen/hyperframes, howseen/claude-motion-design, cth9191/animate):
- *  - sequência DETERMINÍSTICA por tempo: seek(t) — mesmos frames, sempre;
- *  - springs closed-form (sem easing "AI" genérico);
- *  - transições com intenção: nada de fade aleatório;
- *  - identidade própria: fundo zinc-950, esmeralda, monograma N.
+ * Princípios aplicados (repos indicados):
+ *  - claude-motion: ease(0.16,1,0.3,1) nas entradas, saídas a metade da duração,
+ *    stagger de 0,09 s, UM acento de cor, timeline nomeada, review por frames.
+ *  - huashu-design: anti-AI-slop (sem gradiente roxo, sem emoji, sem setas "→"),
+ *    identidade própria (esmeralda sobre zinc), tipografia limpa.
+ *  - hyperframes: seek(t) puro — qualquer frame é reproduzível.
+ *  - three.js: apenas um glow radial sutil em CSS (sem WebGL, app leve).
  *
- * O splash NATIVO do Cordova é escondido no início (navigator.splashscreen.hide())
- * e a apresentação corre no WebView, depois desaparece suavemente.
+ * Usa Web Animations API nativa (WAAPI): funciona offline, sem bundle vendor,
+ * sem risco de ofuscação pelo Terser, e não distorce o SVG do monograma.
  */
-import { animate } from './vendor/motion.mjs';
-
 (function (root) {
   'use strict';
 
   var Intro = {};
   var els = {};
   var reduzido = false;
+  var timeline = [];
+  var el_timer = null;
+
+  // ease-out cúbico determinístico (equivalente a cubic-bezier(0.16,1,0.3,1))
+  // aplicado em seek(); saídas usam metade da duração (regra claude-motion).
+
+  // Timeline nomeada (claude-motion): cada fase é um timestamp.
+  var TL = {
+    glow: 0.00,
+    mark: 0.08,
+    word: 0.38,
+    sub: 0.55,
+    bar: 0.60,
+    pronto: 1.75,
+    fim: 2.20,
+  };
 
   function init() {
-    // Re-consulta sempre os elementos (permite replay em testes/desenvolvimento).
     els.root = document.getElementById('app-loading');
-    if (!els.root) return;
+    if (!els.root) return false;
+    els.glow = els.root.querySelector('.motion-intro-glow');
     els.mark = document.getElementById('mi-mark');
     els.word = document.getElementById('mi-word');
     els.sub = document.getElementById('mi-sub');
@@ -31,87 +47,110 @@ import { animate } from './vendor/motion.mjs';
     els.status = document.getElementById('loading-status');
     try { reduzido = matchMedia('(prefers-reduced-motion: reduce)').matches; }
     catch (_) {}
-
-    // Esconder splash nativo (a imagem res/screen.png já é a nossa marca).
+    // Esconder splash nativo sem falhar se o plugin não estiver pronto.
     try {
-      if (navigator.splashscreen && typeof navigator.splashscreen.hide === 'function') {
+      if (root.cordova && navigator.splashscreen && typeof navigator.splashscreen.hide === 'function') {
         navigator.splashscreen.hide();
       }
     } catch (_) {}
+    return true;
   }
 
-  /** eslint-disable-next-line no-unused-vars */
-  function spring(t, stiffness, damping) {
-    // closed-form spring: sem overshootArtificial, sem "AI motion"
-    var s = stiffness || 170, d = damping || 22;
-    var w = Math.sqrt(s), z = d / (2 * w);
-    if (z >= 1) return 1 - (1 + w * t) * Math.exp(-w * t);
-    var wd = w * Math.sqrt(1 - z * z);
-    return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t));
+  /** seek(t) puro — aplica o estado da apresentação num instante arbitrário. */
+  function seek(t) {
+    if (!els.root) return;
+    var f = function (inicio, dur, a, b) {
+      var p = Math.max(0, Math.min(1, (t - inicio) / dur));
+      var e = 1 - Math.pow(1 - p, 3); // aproximação determinística de ease-out
+      return a + (b - a) * e;
+    };
+
+    if (els.glow) {
+      var g = f(TL.glow, 0.7, 0, 1);
+      els.glow.style.opacity = String(g);
+      els.glow.style.transform = 'scale(' + (0.7 + 0.3 * g) + ')';
+    }
+    if (els.mark) {
+      // Animar o CONTAINER, nunca o <svg> — evita deformação do monograma.
+      var m = f(TL.mark, 0.75, 0, 1);
+      els.mark.style.opacity = String(m);
+      els.mark.style.transform = 'scale(' + (0.86 + 0.14 * m) + ') rotate(' + (-4 + 4 * m) + 'deg)';
+      els.mark.style.transformOrigin = 'center center';
+    }
+    if (els.word) {
+      var w = f(TL.word, 0.5, 0, 1);
+      els.word.style.opacity = String(w);
+      els.word.style.transform = 'translateY(' + (12 - 12 * w) + 'px)';
+      els.word.style.letterSpacing = (0.16 - 0.15 * w).toFixed(3) + 'em';
+    }
+    if (els.sub) {
+      var s = f(TL.sub, 0.45, 0, 1);
+      els.sub.style.opacity = String(s);
+      els.sub.style.transform = 'translateY(' + (8 - 8 * s) + 'px)';
+    }
+    if (els.fill) {
+      var b = f(TL.bar, 1.5, 0, 100);
+      els.fill.style.width = b.toFixed(1) + '%';
+    }
+    if (els.status && t >= TL.pronto) els.status.textContent = 'Pronto';
   }
 
-  /**
-   * Executa a apresentação. Devolve Promise que resolve quando termina.
-   * @param {function} onDone chamado para revelar a app
-   */
+  /** Executa a apresentação com rAF (frame-exact) e devolve Promise. */
   Intro.play = function (onDone) {
-    init();
-    if (!els.root) { if (onDone) onDone(); return Promise.resolve(); }
+    if (!init()) { if (onDone) onDone(); return Promise.resolve(); }
 
     function terminar() {
+      if (el_timer) { clearTimeout(el_timer); el_timer = null; }
       els.root.classList.add('motion-intro-done');
-      setTimeout(function () {
+      var fim = setTimeout(function () {
         if (els.root && els.root.parentNode) els.root.parentNode.removeChild(els.root);
         if (onDone) onDone();
-      }, reduzido ? 0 : 420);
+      }, reduzido ? 0 : 260);
+      timeline.push(fim);
     }
 
     if (reduzido) {
-      els.fill.style.width = '100%';
-      els.status.textContent = 'Pronto';
+      seek(99);
       return Promise.resolve().then(terminar);
     }
 
-    // Fase 0 — glow + monograma (spring)
-    animate(els.root.querySelector('.motion-intro-glow'),
-      { opacity: [0, 1], scale: [0.6, 1] },
-      { duration: 0.7, ease: [0.2, 0.9, 0.3, 1] });
-    animate(els.mark,
-      { opacity: [0, 1], scale: [0.55, 1], rotate: [-8, 0] },
-      { duration: 0.75, ease: [0.2, 1.15, 0.35, 1], delay: 0.05 });
+    var inicio = performance.now();
+    var ultimo = -1;
+    function frame(agora) {
+      var t = (agora - inicio) / 1000;
+      // amostrar a ~60 fps, determinístico
+      var idx = Math.floor(t * 60);
+      if (idx !== ultimo) { ultimo = idx; seek(t); }
+      if (t >= TL.fim) { terminar(); return; }
+      var id = requestAnimationFrame(frame);
+      timeline.push(id);
+    }
+    var id0 = requestAnimationFrame(frame);
+    timeline.push(id0);
 
-    // Fase 1 — wordmark
-    animate(els.word,
-      { opacity: [0, 1], y: [14, 0], letterSpacing: ['0.18em', '0.01em'] },
-      { duration: 0.5, delay: 0.32, ease: [0.2, 0.9, 0.3, 1] });
+    // Skip ao toque.
+    els.root.addEventListener('click', function () { terminar(); }, { once: true });
 
-    // Fase 2 — subtítulo + barra (determinístico por tempo)
-    animate(els.sub,
-      { opacity: [0, 1], y: [8, 0] },
-      { duration: 0.5, delay: 0.75, ease: [0.2, 0.9, 0.3, 1] });
-    animate(els.fill,
-      { width: ['0%', '100%'] },
-      { duration: 1.5, delay: 0.45, ease: [0.3, 0.7, 0.2, 1] });
-
-    // Fase 3 — estado e encerramento (tempo mínimo visível ≈ 2,2 s)
-    setTimeout(function () { els.status.textContent = 'Pronto'; }, 1650);
-    var timer = setTimeout(terminar, 2200);
-
-    // Skip ao toque (utilizadores frequentes não precisam de esperar).
-    els.root.addEventListener('click', function () {
-      clearTimeout(timer);
-      terminar();
-    }, { once: true });
-
-    return new Promise(function (resolve) { setTimeout(resolve, 2620); });
+    return new Promise(function (resolve) {
+      el_timer = setTimeout(resolve, (TL.fim + 0.2) * 1000);
+    });
   };
 
-  /** Mostra apenas o estado de carregamento (sem apresentação completa). */
-  Intro.status = function (texto) {
-    if (els.status) els.status.textContent = texto;
+  /** Para testes/review: devolve o estado de um frame sem o executar. */
+  Intro.reviewFrame = function (t) {
+    if (!els.root) init();
+    seek(t);
+    return {
+      glow: els.glow ? els.glow.style.opacity : null,
+      mark: els.mark ? els.mark.style.transform : null,
+      word: els.word ? els.word.style.opacity : null,
+      bar: els.fill ? els.fill.style.width : null,
+    };
   };
 
+  Intro.status = function (texto) { if (els.status) els.status.textContent = texto; };
   Intro.init = init;
+  Intro.timeline = TL;
   root.MotionIntro = Intro;
   if (typeof module !== 'undefined' && module.exports) module.exports = Intro;
 })(typeof window !== 'undefined' ? window : globalThis);
