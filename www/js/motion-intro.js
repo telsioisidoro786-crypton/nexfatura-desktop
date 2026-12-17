@@ -21,6 +21,9 @@
   var reduzido = false;
   var timeline = [];
   var el_timer = null;
+  var _bootTerminado = false;
+  var _introTerminada = false;
+  var _callbacksFim = [];
 
   // ease-out cúbico determinístico (equivalente a cubic-bezier(0.16,1,0.3,1))
   // aplicado em seek(); saídas usam metade da duração (regra claude-motion).
@@ -101,12 +104,15 @@
 
     function terminar() {
       if (el_timer) { clearTimeout(el_timer); el_timer = null; }
-      els.root.classList.add('motion-intro-done');
-      var fim = setTimeout(function () {
-        if (els.root && els.root.parentNode) els.root.parentNode.removeChild(els.root);
+      _introTerminada = true;
+      if (_bootTerminado || reduzido) {
+        esconderAgora();
         if (onDone) onDone();
-      }, reduzido ? 0 : 260);
-      timeline.push(fim);
+      }
+      var cbs = _callbacksFim.slice();
+      _callbacksFim = [];
+      cbs.forEach(function (fn) { try { fn(); } catch (_) {} });
+      // Se o boot ainda nao terminou, esperar por bootDone() para esconder.
     }
 
     if (reduzido) {
@@ -148,7 +154,27 @@
     };
   };
 
+  /** Sinalizado pelo boot: esconde so quando a apresentacao terminar. */
+  Intro.bootDone = function () {
+    _bootTerminado = true;
+    if (_introTerminada) esconderAgora();
+  };
+
+  function esconderAgora() {
+    if (!els.root) return;
+    els.root.classList.add('motion-intro-done');
+    setTimeout(function () {
+      if (els.root && els.root.parentNode) els.root.parentNode.removeChild(els.root);
+    }, 260);
+  }
+
   Intro.status = function (texto) { if (els.status) els.status.textContent = texto; };
+  Intro.onFinished = function (fn) {
+    if (_introTerminada || reduzido) fn();
+    else _callbacksFim.push(fn);
+  };
+  Intro.isPlaying = function () { return !!els.root && !_introTerminada && !reduzido; };
+  Intro.isTerminada = function () { return _introTerminada; };
   Intro.init = init;
   Intro.timeline = TL;
   root.MotionIntro = Intro;

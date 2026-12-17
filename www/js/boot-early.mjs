@@ -43,6 +43,10 @@ if (typeof window !== 'undefined') {
     if (el) el.textContent = msg;
   };
   window.hideLoading = function () {
+    // v1.26.3 — se o MotionIntro estiver ativo, nao esconder antes de ele terminar:
+    // e ele que decide quando移除 o overlay (coordenado via bootDone()).
+    if (window.MotionIntro && typeof window.MotionIntro.isPlaying === 'function' &&
+        window.MotionIntro.isPlaying()) return;
     var el = document.getElementById('app-loading');
     if (el) {
       el.style.opacity = '0';

@@ -364,19 +364,33 @@
   };
 
   /**
+   * v1.27.5 — mostrar o overlay só depois do Motion Presentation terminar.
+   * Sem isto, o modal (z-index 2147483647) cobre a apresentação (99998).
+   */
+  function showOverlayWhenReady() {
+    if (root.MotionIntro && typeof root.MotionIntro.isPlaying === 'function' &&
+        root.MotionIntro.isPlaying() && typeof root.MotionIntro.onFinished === 'function') {
+      root.MotionIntro.onFinished(function () { Activation.showOverlay(); });
+    } else {
+      Activation.showOverlay();
+    }
+  }
+
+
+  /**
    * Chamado no boot: verifica assinatura Ed25519 do token guardado ANTES de
    * confiar nele. Um token modificado no localStorage é rejeitado aqui.
    */
   Activation.init = function () {
     return Activation.verifyToken().then(function (ok) {
       if (!ok || !Activation.isActive()) {
-        Activation.showOverlay();
+        showOverlayWhenReady();
         return false;
       }
       // v1.26.3 — se houver rede, verificar revogação (não bloqueia se offline).
       return Activation.checkRevocation().then(function (aindaValida) {
         if (!aindaValida) {
-          Activation.showOverlay();
+          showOverlayWhenReady();
           return false;
         }
         return true;
