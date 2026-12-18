@@ -4519,6 +4519,35 @@ input[type='radio'] {
 }
 
 /* ================================================================
+   v1.27.6 — Alertas no dashboard
+   ================================================================ */
+.dash-alertas-lista { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.dash-alerta {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  padding: 12px; text-align: left;
+  background: var(--color-surface); border: 1px solid var(--color-border);
+  border-radius: var(--radius-md, 10px); color: var(--color-text);
+  cursor: pointer; transition: border-color 0.2s ease, background 0.2s ease;
+}
+.dash-alerta:hover { border-color: var(--color-primary); background: var(--color-secondary-tint); }
+.dash-alerta-ico {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; flex: 0 0 auto; border-radius: 9px;
+  background: var(--color-primary-tint, rgba(5,150,105,0.1));
+  color: var(--color-primary);
+}
+.dash-alerta-ico svg { width: 18px; height: 18px; }
+.dash-alerta-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dash-alerta-main strong { font-size: 13px; font-weight: 650; }
+.dash-alerta-main small { font-size: 11px; color: var(--color-text-muted); }
+.dash-alerta > svg { width: 16px; height: 16px; color: var(--color-text-muted); flex: 0 0 auto; }
+.dash-alerta-ok {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 12px; color: var(--color-primary); margin: 4px 0;
+}
+.dash-alerta-ok svg { width: 16px; height: 16px; }
+
+/* ================================================================
    v1.26 — Gráficos (Charts.js) + Dashboard "Visão Geral"
    ================================================================ */
 .dash-wrap { max-width: 820px; margin: 0 auto; padding: 2px 2px 8px; }

@@ -40,10 +40,11 @@ import { animate, stagger } from './vendor/motion.mjs';
       db.customers.toArray().catch(function () { return []; }),
       db.creditTx.toArray().catch(function () { return []; }),
       db.fiscalDocs.toArray().catch(function () { return []; }),
+      db.stockBatches.toArray().catch(function () { return []; }), // v1.27.6
     ]).then(function (r) {
       var vendas = r[0].filter(function (s) { return s.status === 'completed'; });
       var despesas = r[1], compras = r[2], produtos = r[3];
-      var entregas = r[4], _clientes = r[5], creditTx = r[6], fiscal = r[7];
+      var entregas = r[4], _clientes = r[5], creditTx = r[6], fiscal = r[7], lotes = r[8] || [];
 
       var totalVendas = soma(vendas, 'total');
       var totalDespesas = soma(despesas, 'amount');
@@ -109,6 +110,47 @@ import { animate, stagger } from './vendor/motion.mjs';
 
       var porAssinar = fiscal.filter(function (d) { return d.status === 'pending-sign' || d.status === 'unsigned'; }).length;
 
+      // v1.27.6 — lista unificada de alertas para o dashboard.
+      var listaAlertas = [];
+      if (alertas > 0) {
+        listaAlertas.push({
+          tipo: 'stock', titulo: 'Stock baixo',
+          detalhe: alertas + ' produto(s) abaixo do mínimo', acao: 'products'
+        });
+      }
+      var hoje = new Date().toISOString().slice(0, 10);
+      var lotesExpirando = lotes.filter(function (l) {
+        return l.expiry && String(l.expiry).slice(0, 10) <= hoje && Number(l.qty) > 0;
+      }).length;
+      if (lotesExpirando > 0) {
+        listaAlertas.push({
+          tipo: 'lotes', titulo: 'Lotes a expirar',
+          detalhe: lotesExpirando + ' lote(s) vencido(s) com stock', acao: 'products'
+        });
+      }
+      if (porAssinar > 0) {
+        listaAlertas.push({
+          tipo: 'fiscal', titulo: 'Documentos por assinar',
+          detalhe: porAssinar + ' documento(s) fiscal(is) pendente(s)', acao: 'fiscal'
+        });
+      }
+      if (entregasPendentes > 0) {
+        listaAlertas.push({
+          tipo: 'entregas', titulo: 'Entregas pendentes',
+          detalhe: entregasPendentes + ' entrega(s) por concluir', acao: 'deliveries'
+        });
+      }
+      if (divida > 0) {
+        listaAlertas.push({
+          tipo: 'fiado', titulo: 'Dívida em fiado',
+          detalhe: fmtKzLocal(divida) + ' em crédito a clientes', acao: 'customers'
+        });
+      }
+
+      function fmtKzLocal(v) {
+        return root.App && root.App.formatKz ? root.App.formatKz(v) : String(v);
+      }
+
       return {
         periodo: PERIODO,
         totalVendas: totalVendas,
@@ -124,6 +166,7 @@ import { animate, stagger } from './vendor/motion.mjs';
         divida: divida,
         entregasPendentes: entregasPendentes,
         porAssinar: porAssinar,
+        listaAlertas: listaAlertas,
       };
     });
   }
@@ -131,6 +174,23 @@ import { animate, stagger } from './vendor/motion.mjs';
   function texto(id, valor) {
     var e = document.getElementById(id);
     if (e) e.textContent = valor;
+  }
+
+  // v1.27.6 — ícones SVG inline (sem emojis, estilo Lucide/ShadCN)
+  function svg(paths) {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
+      'stroke-linecap="round" stroke-linejoin="round">' + paths + '</svg>';
+  }
+  function iconCheck() { return svg('<path d="M20 6 9 17l-5-5"/>'); }
+  function iconArrow() { return svg('<path d="m9 18 6-6-6-6"/>'); }
+  function iconAlerta(tipo) {
+    if (tipo === 'stock' || tipo === 'lotes') {
+      return svg('<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>');
+    }
+    if (tipo === 'fiscal') {
+      return svg('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h4"/>');
+    }
+    return svg('<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>');
   }
 
   function render(dados) {
@@ -147,6 +207,31 @@ import { animate, stagger } from './vendor/motion.mjs';
     texto('dash-divida', fmt(dados.divida));
     texto('dash-entregas', String(dados.entregasPendentes));
     texto('dash-fiscal', String(dados.porAssinar));
+
+    // v1.27.6 — alertas acionáveis
+    texto('dash-alertas-total', String((dados.listaAlertas || []).length));
+    var caixa = document.getElementById('dash-alertas-lista');
+    if (caixa) {
+      var alertas = dados.listaAlertas || [];
+      if (!alertas.length) {
+        caixa.innerHTML = '<p class="dash-alerta-ok">' +
+          iconCheck() + ' Sem alertas — tudo em ordem.</p>';
+      } else {
+        caixa.innerHTML = alertas.map(function (a) {
+          return '<button type="button" class="dash-alerta" data-acao="' + a.acao + '">' +
+            '<span class="dash-alerta-ico">' + iconAlerta(a.tipo) + '</span>' +
+            '<span class="dash-alerta-main"><strong>' + a.titulo + '</strong>' +
+            '<small>' + a.detalhe + '</small></span>' +
+            iconArrow() + '</button>';
+        }).join('');
+        caixa.querySelectorAll('.dash-alerta').forEach(function (b) {
+          b.addEventListener('click', function () {
+            var v = b.getAttribute('data-acao');
+            if (root.App && root.App.navigate) root.App.navigate(v);
+          });
+        });
+      }
+    }
     texto('dash-periodo', 'Últimos ' + dados.periodo + ' dias');
 
     var lucroEl = document.getElementById('dash-lucro');

@@ -31,8 +31,8 @@ var App = {
   ],
   updateConfig: {
     manifestUrl: 'https://telsioisidoro786-crypton.github.io/nexfatura-updates/update.json',
-    version: '1.27.5',
-    versionCode: 12705,
+    version: '1.27.6',
+    versionCode: 12706,
     checkIntervalMs: 24 * 60 * 60 * 1000,
     otaPublicKey: '6WMGAW44RVcmarZqLfbGN/Ee6WQsA5YENvyxL4MxfXw=',
   },
@@ -386,7 +386,7 @@ App.saveFileSilent = function (subfolder, filename, contents, mimeType) {
 // ================================================================
 // ATUALIZAaaES PRIVADAS (APK hospedado no GitHub Pages)
 // ================================================================
-// v1.27.5 — pinning de domínio: só HTTPS e hosts conhecidos podem servir updates.
+// v1.27.6 — pinning de domínio: só HTTPS e hosts conhecidos podem servir updates.
 // Mesmo que um atacante assine um manifesto com a chave pública (que está no
 // bundle), não pode hospedá-lo noutro domínio.
 var OTA_HOSTS_PERMITIDOS = [
@@ -1143,7 +1143,7 @@ function initTabSubmenu() {
 App.navigate = function (viewName) {
   if (App.views.indexOf(viewName) === -1) viewName = 'pdv';
 
-  // v1.27.5 a verificação SaNCRONA (exp) no router; a assinatura completa
+  // v1.27.6 a verificação SaNCRONA (exp) no router; a assinatura completa
   // já foi verificada no boot por getSessionPayload().
   if (window.Auth && typeof window.Auth.isSessionFresh === 'function') {
     var tokenValido = window.Auth.isSessionFresh();
@@ -1442,7 +1442,7 @@ export function boot() {
         chain = chain.then(function () {
           return window.PinRecovery.ensure().catch(function () {});
         });
-        // v1.27.5 — restaurar contador de lockout da Dexie no boot.
+        // v1.27.6 — restaurar contador de lockout da Dexie no boot.
         chain = chain.then(function () {
           if (typeof window.PinRecovery.syncLockoutFromDb === 'function') {
             return window.PinRecovery.syncLockoutFromDb().catch(function () {});
@@ -1571,7 +1571,7 @@ export function boot() {
       // Finalizar boot
       chain = chain.then(function () {
         if (window.setLoadingStatus) window.setLoadingStatus('Pronto!');
-        // v1.27.5 — nao esconder aqui: o MotionIntro decide quando terminar
+        // v1.27.6 — nao esconder aqui: o MotionIntro decide quando terminar
         // a apresentacao, para o utilizador a ver sempre.
         if (window.MotionIntro && typeof window.MotionIntro.bootDone === 'function') {
           window.MotionIntro.bootDone();
