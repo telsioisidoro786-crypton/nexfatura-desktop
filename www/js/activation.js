@@ -350,7 +350,10 @@
               if (!r || r.cancelled) { reject(new Error('Leitura cancelada.')); return; }
               aceitar(r.text);
             },
-            function (e) { reject(new Error('Erro ao ler QR: ' + ((e && e.message) || e))); },
+            function (e) {
+              var msg = e && e.message ? String(e.message) : (e ? String(e) : 'erro desconhecido');
+              reject(new Error('Erro ao ler QR: ' + msg));
+            },
             {
               formats: 'QR_CODE',
               prompt: 'Aponte a câmara para o QR de ativação',
