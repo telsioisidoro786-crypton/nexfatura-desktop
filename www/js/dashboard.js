@@ -40,7 +40,7 @@ import { animate, stagger } from './vendor/motion.mjs';
       db.customers.toArray().catch(function () { return []; }),
       db.creditTx.toArray().catch(function () { return []; }),
       db.fiscalDocs.toArray().catch(function () { return []; }),
-      db.stockBatches.toArray().catch(function () { return []; }), // v1.27.6
+      db.stockBatches.toArray().catch(function () { return []; }), // v1.27.7
     ]).then(function (r) {
       var vendas = r[0].filter(function (s) { return s.status === 'completed'; });
       var despesas = r[1], compras = r[2], produtos = r[3];
@@ -110,7 +110,7 @@ import { animate, stagger } from './vendor/motion.mjs';
 
       var porAssinar = fiscal.filter(function (d) { return d.status === 'pending-sign' || d.status === 'unsigned'; }).length;
 
-      // v1.27.6 — lista unificada de alertas para o dashboard.
+      // v1.27.7 — lista unificada de alertas para o dashboard.
       var listaAlertas = [];
       if (alertas > 0) {
         listaAlertas.push({
@@ -176,7 +176,7 @@ import { animate, stagger } from './vendor/motion.mjs';
     if (e) e.textContent = valor;
   }
 
-  // v1.27.6 — ícones SVG inline (sem emojis, estilo Lucide/ShadCN)
+  // v1.27.7 — ícones SVG inline (sem emojis, estilo Lucide/ShadCN)
   function svg(paths) {
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
       'stroke-linecap="round" stroke-linejoin="round">' + paths + '</svg>';
@@ -208,7 +208,7 @@ import { animate, stagger } from './vendor/motion.mjs';
     texto('dash-entregas', String(dados.entregasPendentes));
     texto('dash-fiscal', String(dados.porAssinar));
 
-    // v1.27.6 — alertas acionáveis
+    // v1.27.7 — alertas acionáveis
     texto('dash-alertas-total', String((dados.listaAlertas || []).length));
     var caixa = document.getElementById('dash-alertas-lista');
     if (caixa) {

@@ -25,6 +25,8 @@ import './privacy.js';
 import './cloud-sync.js';
 
 // 1e-b. v1.18 — Licenciamento e telemetria (NexFatura Control)
+import qrcode from 'qrcode-generator'; // v1.27.7 — gerador QR válido (ID do dispositivo)
+if (typeof window !== 'undefined') window.QrGenerator = qrcode;
 import './secure-store.js'; // v1.27.0 — Keystore/Keychain para tokens
 import './activation.js';
 import './telemetry.js';

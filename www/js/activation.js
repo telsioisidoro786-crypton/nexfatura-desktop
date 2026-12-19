@@ -251,6 +251,209 @@
     if (s) s.removeItem(KEY_TOKEN);
   };
 
+  // ======================================================================
+  // v1.27.7 — Ativação por QR Code (circuito completo, sem digitar o ID)
+  // ======================================================================
+
+  /** QR com o ID desta instalação, lido pela webcam do NexFatura Control. */
+  Activation.deviceIdQr = function () {
+    var payload = 'NEXFATURA-ID:' + Activation.installationId();
+    // v1.27.7 — qrcode-generator (ISO 18004 válido); o qr.js antigo gerava
+    // matrizes que scanners reais não conseguiam ler.
+    if (root.QrGenerator) {
+      try {
+        var qr = root.QrGenerator(0, 'L');
+        qr.addData(payload);
+        qr.make();
+        return qr.createDataURL(6, 4);
+      } catch (_) { /* fallback abaixo */ }
+    }
+    if (root.NexQR && typeof root.NexQR.dataUrl === 'function') {
+      return root.NexQR.dataUrl(payload, 'L', 6);
+    }
+    return null;
+  };
+
+  function copiarTexto(texto) {
+    if (root.navigator && navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(texto).catch(function () { return fallbackCopiar(texto); });
+    }
+    return Promise.resolve(fallbackCopiar(texto));
+  }
+
+  function fallbackCopiar(texto) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = texto;
+      ta.style.cssText = 'position:fixed;left:-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      return true;
+    } catch (_) { return false; }
+  }
+
+  /** Mostra um modal com o QR do ID do dispositivo (para o painel ler). */
+  Activation.showDeviceIdQr = function () {
+    var antigo = document.getElementById('nexfatura-device-id-qr');
+    if (antigo) antigo.remove();
+    var id = Activation.installationId();
+    var qr = Activation.deviceIdQr();
+    var div = document.createElement('div');
+    div.id = 'nexfatura-device-id-qr';
+    div.style.cssText =
+      'position:fixed;inset:0;z-index:2147483647;background:rgba(6,12,10,.94);' +
+      'display:flex;align-items:center;justify-content:center;padding:20px;';
+    div.innerHTML =
+      '<div style="max-width:340px;width:100%;background:#121b18;border:1px solid #1f3b31;' +
+      'border-radius:16px;padding:20px;text-align:center;color:#e8f5ee;font:14px system-ui">' +
+      '<h2 style="margin:0 0 6px;font-size:17px">ID do dispositivo</h2>' +
+      '<p style="color:#8fae9f;font-size:12px;margin:0 0 14px">Mostre este código ao computador com o painel NexFatura Control.</p>' +
+      (qr ? '<img src="' + qr + '" alt="QR do ID" style="width:230px;height:230px;background:#fff;border-radius:10px">' : '') +
+      '<p style="font-family:ui-monospace,monospace;font-size:11px;word-break:break-all;margin:12px 0;color:#b7d6c6">' + id + '</p>' +
+      '<button id="ndi-copy" style="width:100%;padding:10px;margin-bottom:8px;background:#064e3b;color:#d1fae5;border:1px solid #10b981;border-radius:8px;font-weight:700;cursor:pointer">Copiar ID</button>' +
+      '<button id="ndi-close" style="width:100%;padding:10px;background:transparent;color:#9ab5a8;border:1px solid #2a4a3d;border-radius:8px;cursor:pointer">Fechar</button>' +
+      '</div>';
+    document.body.appendChild(div);
+    document.getElementById('ndi-close').addEventListener('click', function () { div.remove(); });
+    document.getElementById('ndi-copy').addEventListener('click', function () {
+      copiarTexto(id).then(function () {
+        var b = document.getElementById('ndi-copy');
+        if (b) b.textContent = 'Copiado ✓';
+      });
+    });
+  };
+
+  /**
+   * Lê um QR de ativação pela câmara e importa o token.
+   * Ordem: plugin nativo (ML Kit) → BarcodeDetector web → ficheiro com ZXing.
+   */
+  Activation.scanActivationQr = function () {
+    return new Promise(function (resolve, reject) {
+      function aceitar(txt) {
+        if (!txt) { reject(new Error('QR vazio.')); return; }
+        resolve(String(txt).trim());
+      }
+
+      // 1) Plugin nativo (APK)
+      var nativo = null;
+      if (root.cordova && root.cordova.plugins) {
+        nativo = (root.cordova.plugins.mlkit && root.cordova.plugins.mlkit.barcodeScanner) ||
+          root.cordova.plugins.MLKitBarcodeScanner ||
+          root.cordova.plugins.barcodeScanner;
+      }
+      if (nativo && typeof nativo.scan === 'function') {
+        try {
+          nativo.scan(
+            function (r) {
+              if (!r || r.cancelled) { reject(new Error('Leitura cancelada.')); return; }
+              aceitar(r.text);
+            },
+            function (e) { reject(new Error('Erro ao ler QR: ' + ((e && e.message) || e))); },
+            {
+              formats: 'QR_CODE',
+              prompt: 'Aponte a câmara para o QR de ativação',
+              showTorchButton: true,
+              resultDisplayDuration: 0,
+              disableSuccessBeep: false,
+            }
+          );
+          return;
+        } catch (_) { /* tentar seguintes */ }
+      }
+
+      // 2) BarcodeDetector (Chrome/Android WebView)
+      if (root.BarcodeDetector && root.navigator && navigator.mediaDevices &&
+          typeof navigator.mediaDevices.getUserMedia === 'function') {
+        var det = new root.BarcodeDetector({ formats: ['qr_code'] });
+        var stream = null;
+        var video = null;
+        var timer = null;
+        var timeoutId = null;
+        var encerrado = false;
+
+        function encerrarLeitura() {
+          if (encerrado) return;
+          encerrado = true;
+          if (timer) clearInterval(timer);
+          if (timeoutId) clearTimeout(timeoutId);
+          if (stream) {
+            stream.getTracks().forEach(function (t) { t.stop(); });
+          }
+          if (video && video.parentNode) {
+            video.remove();
+          }
+        }
+
+        navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+          .then(function (stream_) {
+            stream = stream_;
+            video = document.createElement('video');
+            video.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:2147483646;background:#000';
+            video.autoplay = true;
+            document.body.appendChild(video);
+            video.srcObject = stream;
+            timer = setInterval(function () {
+              if (video.readyState < 2) return;
+              det.detect(video).then(function (codigos) {
+                if (!codigos.length) return;
+                encerrarLeitura();
+                aceitar(codigos[0].rawValue);
+              }).catch(function () {
+                // continua tentando até o timeout
+              });
+            }, 300);
+            timeoutId = setTimeout(function () {
+              encerrarLeitura();
+              reject(new Error('Leitura de QR expirada (sem código detectado).'));
+            }, 30000);
+            video.addEventListener('click', function () {
+              encerrarLeitura();
+              reject(new Error('Leitura cancelada.'));
+            });
+          })
+          .catch(function () {
+            tentarFicheiro();
+          });
+        return;
+      }
+
+      tentarFicheiro();
+
+      // 3) Fallback: escolher imagem com QR (ZXing já carregado no index.html)
+      function tentarFicheiro() {
+        if (!root.ZXing || !root.ZXing.BrowserMultiFormatReader) {
+          reject(new Error('Leitor de QR indisponível. Importe o ficheiro .nxact.'));
+          return;
+        }
+        var inp = document.createElement('input');
+        inp.type = 'file';
+        inp.accept = 'image/*';
+        inp.style.display = 'none';
+        document.body.appendChild(inp);
+        inp.addEventListener('change', function () {
+          var f = inp.files && inp.files[0];
+          if (!f) { inp.remove(); reject(new Error('Leitura cancelada.')); return; }
+          var reader = new FileReader();
+          reader.onload = function () {
+            var img = new Image();
+            img.onload = function () {
+              try {
+                new root.ZXing.BrowserMultiFormatReader().decodeFromImageElement(img)
+                  .then(function (r) { inp.remove(); aceitar(r.getText()); })
+                  .catch(function () { inp.remove(); reject(new Error('Não foi possível ler o QR na imagem.')); });
+              } catch (e) { inp.remove(); reject(e); }
+            };
+            img.src = String(reader.result);
+          };
+          reader.readAsDataURL(f);
+        });
+        inp.click();
+      }
+    });
+  };
+
   /** Overlay de ativação (bloqueia o uso até introduzir uma chave válida). */
   Activation.showOverlay = function () {
     if (document.getElementById(OVERLAY_ID)) return;
@@ -281,10 +484,15 @@
       '<label style="display:block;margin-bottom:10px">NIF (opcional)' +
       '<input id="act-nif" style="width:100%;padding:10px;margin-top:5px;background:#0f0f14;' +
       'color:#fff;border:1px solid #2a2a35;border-radius:8px"></label>' +
-      '<p style="color:#6a6a78;font-size:11px;margin:0 0 8px;line-height:1.4">Tem um ficheiro de ativação? Importe-o aqui — funciona sem internet.</p>' +
       '<input id="act-file" type="file" accept=".nxact,application/octet-stream" style="display:none">' +
-      '<button id="act-import-btn" style="width:100%;padding:11px;margin-bottom:8px;background:#064e3b;color:#d1fae5;' +
-      'border:1px solid #10b981;border-radius:8px;font-weight:700;cursor:pointer">Importar ficheiro de ativação</button>' +
+      '<p style="color:#6a6a78;font-size:11px;margin:0 0 8px;line-height:1.4">v1.27.7 — Ativação por QR: leia o código gerado no painel, sem digitar nada.</p>' +
+      '<button id="act-qr-btn" style="width:100%;padding:11px;margin-bottom:8px;background:#064e3b;color:#d1fae5;' +
+      'border:1px solid #10b981;border-radius:8px;font-weight:700;cursor:pointer">Ler QR de ativação</button>' +
+      '<button id="act-import-btn" style="width:100%;padding:10px;margin-bottom:8px;background:transparent;color:#9ab5a8;' +
+      'border:1px solid #2a4a3d;border-radius:8px;cursor:pointer">Importar ficheiro .nxact</button>' +
+      '<p style="color:#6a6a78;font-size:11px;margin:0 0 8px;line-height:1.4">Para gerar o QR, mostre o ID deste aparelho ao painel:</p>' +
+      '<button id="act-show-id-btn" style="width:100%;padding:9px;margin-bottom:8px;background:transparent;color:#9ab5a8;' +
+      'border:1px solid #2a4a3d;border-radius:8px;cursor:pointer">Mostrar ID do dispositivo (QR)</button>' +
       '<p id="act-error" style="color:#ef4444;min-height:20px"></p>' +
       '<button id="act-btn" style="width:100%;padding:12px;background:#6d5efc;color:#fff;' +
       'border:0;border-radius:8px;font-weight:700;cursor:pointer">Ativar online</button>' +
@@ -324,6 +532,30 @@
         btn.textContent = 'Importar ficheiro de ativação';
       };
       reader.readAsText(f);
+    });
+
+    // v1.27.7 — leitura do QR de ativação (sem ficheiro, sem ID digitado).
+    document.getElementById('act-qr-btn').addEventListener('click', function () {
+      var err = document.getElementById('act-error');
+      var btn = this;
+      err.textContent = '';
+      btn.disabled = true;
+      btn.textContent = 'A ler QR…';
+      Activation.scanActivationQr()
+        .then(function (texto) {
+          btn.textContent = 'A validar…';
+          return Activation.importActivationFile(texto);
+        })
+        .then(function () { btn.textContent = 'Ativado ✓'; })
+        .catch(function (e) {
+          err.textContent = (e && e.message) || 'Não foi possível ler o QR.';
+          btn.disabled = false;
+          btn.textContent = 'Ler QR de ativação';
+        });
+    });
+
+    document.getElementById('act-show-id-btn').addEventListener('click', function () {
+      Activation.showDeviceIdQr();
     });
 
     document.getElementById('act-btn').addEventListener('click', function () {
