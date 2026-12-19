@@ -207,14 +207,60 @@
         }
         // Token assinado com Ed25519 — formato payload.assinatura.
         var token = corpo + '.' + assinatura;
+        // v1.28 — o endereço do painel vem assinado no token: passa a ser o
+        // endpoint deste aparelho, mesmo que nunca tenha sido configurado.
+        if (payload.endpoint) Activation.setEndpoint(payload.endpoint);
         var s = ls();
         Activation.saveToken(token);
         _verificado = true;
         Activation.hideOverlay();
+        // v1.28 — ativação offline também regista a instalação no painel
+        // assim que haja rede. Best-effort: nunca bloqueia a ativação.
+        Activation.registerInstallation(token, payload).catch(function () {});
         root.dispatchEvent && root.dispatchEvent(new CustomEvent('nexfatura:activated', {
           detail: { ok: true, businessName: payload.businessName, validUntil: payload.validUntil }
         }));
         return { ok: true, businessName: payload.businessName, validUntil: payload.validUntil };
+      });
+  };
+
+  /**
+   * v1.28 — regista no painel uma instalação ativada offline (QR / .nxact).
+   * O token é verificado pelo servidor com a chave PÚBLICA Ed25519.
+   * Best-effort: offline falha silenciosamente e é repetido no próximo boot.
+   */
+  Activation.registerInstallation = function (token, payload) {
+    var t = token || Activation.token();
+    if (!t) return Promise.resolve({ ok: false, reason: 'sem token' });
+    return Promise.resolve()
+      .then(function () {
+        if (root.getSettings) return root.getSettings();
+        if (root.db && root.db.settings) return root.db.settings.get(1);
+        return null;
+      })
+      .catch(function () { return null; })
+      .then(function (cfg) {
+        cfg = cfg || {};
+        var body = {
+          token: t,
+          installationId: Activation.installationId(),
+          businessName: cfg.companyName || (payload && payload.businessName) || '',
+          businessNIF: cfg.companyNIF || '',
+          branchId: cfg.branchId || '',
+          appVersion: (root.App && root.App.updateConfig && root.App.updateConfig.version) || '',
+          deviceModel: (root.device && root.device.model) || '',
+          osVersion: (root.device && root.device.version) || '',
+        };
+        if (root.navigator && root.navigator.onLine === false) {
+          return { ok: false, reason: 'offline' };
+        }
+        return fetch(Activation.endpoint() + '/api/activation/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        })
+          .then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
+          .catch(function () { return { ok: false, reason: 'servidor indisponível' }; });
       });
   };
 
@@ -682,6 +728,9 @@
           showOverlayWhenReady();
           return false;
         }
+        // v1.28 — aparelhos ativados antes desta versão também se registam
+        // no painel no próximo arranque com rede (best-effort).
+        Activation.registerInstallation(null, null).catch(function () {});
         return true;
       });
     });
