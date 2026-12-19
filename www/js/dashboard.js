@@ -40,7 +40,7 @@ import { animate, stagger } from './vendor/motion.mjs';
       db.customers.toArray().catch(function () { return []; }),
       db.creditTx.toArray().catch(function () { return []; }),
       db.fiscalDocs.toArray().catch(function () { return []; }),
-      db.stockBatches.toArray().catch(function () { return []; }), // v1.28.0
+      db.stockBatches.toArray().catch(function () { return []; }), // v1.28.1
     ]).then(function (r) {
       var vendas = r[0].filter(function (s) { return s.status === 'completed'; });
       var despesas = r[1], compras = r[2], produtos = r[3];
@@ -110,7 +110,7 @@ import { animate, stagger } from './vendor/motion.mjs';
 
       var porAssinar = fiscal.filter(function (d) { return d.status === 'pending-sign' || d.status === 'unsigned'; }).length;
 
-      // v1.28.0 — lista unificada de alertas para o dashboard.
+      // v1.28.1 — lista unificada de alertas para o dashboard.
       var listaAlertas = [];
       if (alertas > 0) {
         listaAlertas.push({
@@ -176,7 +176,7 @@ import { animate, stagger } from './vendor/motion.mjs';
     if (e) e.textContent = valor;
   }
 
-  // v1.28.0 — ícones SVG inline (sem emojis, estilo Lucide/ShadCN)
+  // v1.28.1 — ícones SVG inline (sem emojis, estilo Lucide/ShadCN)
   function svg(paths) {
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
       'stroke-linecap="round" stroke-linejoin="round">' + paths + '</svg>';
@@ -208,7 +208,7 @@ import { animate, stagger } from './vendor/motion.mjs';
     texto('dash-entregas', String(dados.entregasPendentes));
     texto('dash-fiscal', String(dados.porAssinar));
 
-    // v1.28.0 — alertas acionáveis
+    // v1.28.1 — alertas acionáveis
     texto('dash-alertas-total', String((dados.listaAlertas || []).length));
     var caixa = document.getElementById('dash-alertas-lista');
     if (caixa) {
@@ -257,11 +257,79 @@ import { animate, stagger } from './vendor/motion.mjs';
     } catch (_) {}
   }
 
+  // v1.28.1 — explicador local (só leitura, sem modelo externo)
+  function fecharExplicador() {
+    var el = document.getElementById('nexfatura-explicador');
+    if (el) el.remove();
+  }
+
+  function mostrarExplicador(dados) {
+    fecharExplicador();
+    if (!dados || !dados.ok) {
+      if (root.App && root.App.toast) root.App.toast('Não foi possível analisar os dados.', 'error');
+      return;
+    }
+    var fmt = root.App && root.App.formatKz ? root.App.formatKz : function (v) { return String(v); };
+    var DIV = document.createElement('div');
+    DIV.id = 'nexfatura-explicador';
+    DIV.className = 'explicador-overlay';
+    var fatores = (dados.fatores || []).map(function (f) {
+      var positivo = f.direcao === 'positivo';
+      return '<div class="explicador-fator">' +
+        '<span class="explicador-sinal ' + (positivo ? 'up' : 'down') + '">' +
+        (positivo ? '+' : '−') + '</span>' +
+        '<span class="explicador-fator-main"><strong>' + f.titulo + '</strong>' +
+        '<small>' + f.detalhe + '</small></span>' +
+        '<span class="explicador-impacto ' + (positivo ? 'up' : 'down') + '">' +
+        (positivo ? '+' : '−') + fmt(Math.abs(f.impacto)) + '</span>' +
+        '</div>';
+    }).join('');
+
+    DIV.innerHTML =
+      '<div class="explicador-card" role="dialog" aria-label="Explicação do resultado">' +
+      '<div class="explicador-head"><h2>Explicação do resultado</h2>' +
+      '<button type="button" class="icon-btn" id="explicador-fechar" aria-label="Fechar">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>' +
+      '</button></div>' +
+      '<p class="explicador-resumo">' + dados.resumo + '</p>' +
+      '<div class="explicador-metrics">' +
+      '<div><span>Lucro atual</span><strong>' + fmt(dados.lucro.atual) + '</strong></div>' +
+      '<div><span>Período anterior</span><strong>' + fmt(dados.lucro.anterior) + '</strong></div>' +
+      '<div><span>Variação</span><strong class="' + (dados.lucro.delta >= 0 ? 'up' : 'down') + '">' +
+      (dados.lucro.delta >= 0 ? '+' : '−') + fmt(Math.abs(dados.lucro.delta)) + '</strong></div>' +
+      '</div>' +
+      '<h3 class="explicador-titulo">Principais fatores</h3>' +
+      '<div class="explicador-fatores">' + (fatores || '<p class="explicador-vazio">Sem variações relevantes.</p>') + '</div>' +
+      '<p class="explicador-aviso">' + dados.aviso + '</p>' +
+      '</div>';
+
+    document.body.appendChild(DIV);
+    DIV.addEventListener('click', function (e) { if (e.target === DIV) fecharExplicador(); });
+    document.getElementById('explicador-fechar').addEventListener('click', fecharExplicador);
+  }
+
+  function abrirExplicador() {
+    if (!root.ReportExplainer) return;
+    var btn = document.getElementById('dash-explicar');
+    var htmlOriginal = btn ? btn.innerHTML : '';
+    if (btn) { btn.disabled = true; btn.textContent = 'A analisar…'; }
+    root.ReportExplainer.analisar()
+      .then(mostrarExplicador)
+      .catch(function () {
+        if (root.App && root.App.toast) root.App.toast('Não foi possível analisar os dados.', 'error');
+      })
+      .then(function () {
+        if (btn) { btn.disabled = false; btn.innerHTML = htmlOriginal; }
+      });
+  }
+
   function init() {
     if (els.ready) return;
     els.ready = true;
     var btn = document.getElementById('dash-refresh');
     if (btn) btn.addEventListener('click', function () { Dashboard.refresh().catch(function () {}); });
+    var explicar = document.getElementById('dash-explicar');
+    if (explicar) explicar.addEventListener('click', abrirExplicador);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();

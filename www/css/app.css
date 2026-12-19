@@ -4519,6 +4519,59 @@ input[type='radio'] {
 }
 
 /* ================================================================
+   v1.28.1 — Explicador local do relatório
+   ================================================================ */
+.dash-head-acoes { display: flex; align-items: center; gap: 8px; }
+.dash-head-acoes .btn svg { width: 16px; height: 16px; margin-right: 6px; }
+.explicador-overlay {
+  position: fixed; inset: 0; z-index: 2147483640;
+  display: flex; align-items: center; justify-content: center;
+  padding: 18px; background: rgba(4, 12, 9, 0.78);
+}
+.explicador-card {
+  width: 100%; max-width: 460px; max-height: 86vh; overflow-y: auto;
+  background: var(--color-surface); border: 1px solid var(--color-border);
+  border-radius: 16px; padding: 20px; color: var(--color-text);
+  box-shadow: 0 24px 70px rgba(0,0,0,0.45);
+}
+.explicador-head { display: flex; align-items: center; justify-content: space-between; }
+.explicador-head h2 { margin: 0; font-size: 17px; font-weight: 650; }
+.explicador-head .icon-btn svg { width: 18px; height: 18px; }
+.explicador-resumo {
+  margin: 12px 0 16px; font-size: 13px; line-height: 1.55;
+  color: var(--color-text-muted);
+}
+.explicador-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.explicador-metrics > div {
+  display: flex; flex-direction: column; gap: 4px; padding: 10px;
+  background: var(--color-secondary-tint); border-radius: 10px;
+}
+.explicador-metrics span { font-size: 10px; color: var(--color-text-muted); }
+.explicador-metrics strong { font-size: 12px; }
+.explicador-metrics .up, .explicador-impacto.up, .explicador-sinal.up { color: var(--color-primary); }
+.explicador-metrics .down, .explicador-impacto.down, .explicador-sinal.down { color: var(--color-danger); }
+.explicador-titulo { font-size: 12px; font-weight: 650; margin: 18px 0 8px; }
+.explicador-fatores { display: flex; flex-direction: column; gap: 6px; }
+.explicador-fator {
+  display: flex; align-items: center; gap: 10px; padding: 10px;
+  border: 1px solid var(--color-border); border-radius: 10px;
+}
+.explicador-sinal {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; flex: 0 0 auto; border-radius: 8px;
+  background: var(--color-secondary-tint); font-weight: 700;
+}
+.explicador-fator-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.explicador-fator-main strong { font-size: 12px; }
+.explicador-fator-main small { font-size: 10px; color: var(--color-text-muted); }
+.explicador-impacto { font-size: 11px; font-weight: 650; white-space: nowrap; }
+.explicador-vazio { font-size: 12px; color: var(--color-text-muted); }
+.explicador-aviso {
+  margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--color-border);
+  font-size: 10px; line-height: 1.5; color: var(--color-text-muted);
+}
+
+/* ================================================================
    v1.27.6 — Alertas no dashboard
    ================================================================ */
 .dash-alertas-lista { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }

@@ -44,6 +44,7 @@ import './pin-recovery.js';
 import './motion-intro.js';
 import './charts.js';
 import './dashboard.js';
+import './report-explainer.js'; // v1.28.1 — explicador local de relatório (só leitura)
 import './tour.js';
 
 // 1f. Câmbio (Frankfurter API) — taxas de moeda com cache offline
