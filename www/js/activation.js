@@ -259,6 +259,37 @@
   // v1.27.7 — Ativação por QR Code (circuito completo, sem digitar o ID)
   // ======================================================================
 
+  /**
+   * v1.27.9 — converte QUALQUER erro numa mensagem legível.
+   * Plugins Cordova devolvem objetos ({message}, {error}, arrays, etc.);
+   * String(objeto) produzia "[object Object]" na interface.
+   */
+  function descreverErro(e, fallback) {
+    var padrao = fallback || 'Erro desconhecido.';
+    if (e == null) return padrao;
+    if (typeof e === 'string') {
+      var s = e.trim();
+      return s && s !== '[object Object]' ? s : padrao;
+    }
+    if (e instanceof Error) return descreverErro(e.message, padrao);
+    if (typeof e === 'object') {
+      var chaves = ['message', 'description', 'errorMessage', 'error', 'reason', 'msg', 'details'];
+      for (var i = 0; i < chaves.length; i++) {
+        var v = e[chaves[i]];
+        if (typeof v === 'string' && v.trim() && v.trim() !== '[object Object]') return v.trim();
+        if (v && typeof v === 'object') {
+          var r = descreverErro(v, '');
+          if (r) return r;
+        }
+      }
+      try {
+        var j = JSON.stringify(e);
+        if (j && j !== '{}' && j !== '[]' && j !== '[object Object]') return j;
+      } catch (_) {}
+    }
+    return padrao;
+  }
+
   /** QR com o ID desta instalação, lido pela webcam do NexFatura Control. */
   Activation.deviceIdQr = function () {
     var payload = 'NEXFATURA-ID:' + Activation.installationId();
@@ -341,31 +372,50 @@
       }
 
       // 1) Plugin nativo (APK)
+      // v1.27.9 — CORREÇÃO DA CAUSA DO "[object Object]":
+      // cordova-plugin-mlkit-barcode-scanner expõe scan(userOptions, success, failure)
+      // e barcodeFormats é um mapa { QRCode: true }. O código anterior chamava
+      // scan(success, failure, options): o resultado ia parar ao "failure", que
+      // fazia String(objeto) → "[object Object]".
       var nativo = null;
+      var tipoNativo = null;
       if (root.cordova && root.cordova.plugins) {
-        nativo = (root.cordova.plugins.mlkit && root.cordova.plugins.mlkit.barcodeScanner) ||
-          root.cordova.plugins.MLKitBarcodeScanner ||
-          root.cordova.plugins.barcodeScanner;
+        var mlkit = (root.cordova.plugins.mlkit && root.cordova.plugins.mlkit.barcodeScanner) ||
+          root.cordova.plugins.MLKitBarcodeScanner;
+        if (mlkit && typeof mlkit.scan === 'function') { nativo = mlkit; tipoNativo = 'mlkit'; }
+        else if (root.cordova.plugins.barcodeScanner &&
+                 typeof root.cordova.plugins.barcodeScanner.scan === 'function') {
+          nativo = root.cordova.plugins.barcodeScanner; tipoNativo = 'barcodescanner';
+        }
       }
-      if (nativo && typeof nativo.scan === 'function') {
+      if (nativo) {
+        var aoSucesso = function (r) {
+          if (!r || r.cancelled) { reject(new Error('Leitura cancelada.')); return; }
+          aceitar(r.text);
+        };
+        var aoErro = function (e) {
+          if (e && e.cancelled) { reject(new Error('Leitura cancelada.')); return; }
+          reject(new Error('Erro ao ler QR: ' + descreverErro(e, 'falha no scanner')));
+        };
         try {
-          nativo.scan(
-            function (r) {
-              if (!r || r.cancelled) { reject(new Error('Leitura cancelada.')); return; }
-              aceitar(r.text);
-            },
-            function (e) {
-              var msg = e && e.message ? String(e.message) : (e ? String(e) : 'erro desconhecido');
-              reject(new Error('Erro ao ler QR: ' + msg));
-            },
-            {
+          if (tipoNativo === 'mlkit') {
+            nativo.scan({
+              barcodeFormats: { QRCode: true },
+              prompt: 'Aponte a câmara para o QR de ativação',
+              showTorchButton: true,
+              beepOnSuccess: false,
+              vibrateOnSuccess: false,
+              rotateCamera: false,
+            }, aoSucesso, aoErro);
+          } else {
+            // phonegap-plugin-barcodescanner: scan(success, error, options)
+            nativo.scan(aoSucesso, aoErro, {
               formats: 'QR_CODE',
               prompt: 'Aponte a câmara para o QR de ativação',
               showTorchButton: true,
               resultDisplayDuration: 0,
-              disableSuccessBeep: false,
-            }
-          );
+            });
+          }
           return;
         } catch (_) { /* tentar seguintes */ }
       }
@@ -450,7 +500,7 @@
                 new root.ZXing.BrowserMultiFormatReader().decodeFromImageElement(img)
                   .then(function (r) { inp.remove(); aceitar(r.getText()); })
                   .catch(function () { inp.remove(); reject(new Error('Não foi possível ler o QR na imagem.')); });
-              } catch (e) { inp.remove(); reject(e); }
+              } catch (e) { inp.remove(); reject(new Error(descreverErro(e, 'Falha ao ler a imagem.'))); }
             };
             img.src = String(reader.result);
           };
@@ -528,7 +578,7 @@
         Activation.importActivationFile(String(reader.result)).then(function () {
           btn.textContent = 'Importado ✓';
         }).catch(function (e) {
-          err.textContent = (e && e.message) || 'Não foi possível importar o ficheiro.';
+          err.textContent = descreverErro(e, 'Não foi possível importar o ficheiro.');
           btn.disabled = false;
           btn.textContent = 'Importar ficheiro de ativação';
         });
@@ -555,7 +605,7 @@
         })
         .then(function () { btn.textContent = 'Ativado ✓'; })
         .catch(function (e) {
-          err.textContent = (e && e.message) || 'Não foi possível ler o QR.';
+          err.textContent = descreverErro(e, 'Não foi possível ler o QR.');
           btn.disabled = false;
           btn.textContent = 'Ler QR de ativação';
         });
@@ -582,7 +632,7 @@
         document.getElementById('act-business').value,
         document.getElementById('act-nif').value
       ).catch(function (e) {
-        var msg = e && e.message ? e.message : '';
+        var msg = descreverErro(e, '');
         if (/failed to fetch|networkerror|network request failed/i.test(msg)) {
           err.textContent =
             'Não foi possível ligar ao servidor ' + url +
