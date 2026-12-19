@@ -262,7 +262,7 @@
     // matrizes que scanners reais não conseguiam ler.
     if (root.QrGenerator) {
       try {
-        var qr = root.QrGenerator(0, 'L');
+        var qr = root.QrGenerator(3, 'L'); // versão 3, nível L: ~70 bytes — suficiente para UUID + prefixo
         qr.addData(payload);
         qr.make();
         return qr.createDataURL(6, 4);
