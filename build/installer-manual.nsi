@@ -1,14 +1,14 @@
-; NexFatura Installer NSIS Script v1.27.7
+; NexFatura Installer NSIS Script v1.27.8
 ; Gerado automaticamente — editar com cuidado
 
 !define APP_NAME "NexFatura"
-!define APP_VERSION "1.27.7"
+!define APP_VERSION "1.27.8"
 !define APP_PUBLISHER "NexFatura Team"
 !define APP_EXE "NexFatura.exe"
 !define APP_ICON "icon.ico"
-!define INSTALLER_NAME "NexFatura-Setup-1.27.7.exe"
+!define INSTALLER_NAME "NexFatura-Setup-1.27.8.exe"
 
-RequestExecutionLevel asInvoker
+RequestExecutionLevel user
 
 !include "MUI2.nsh"
 

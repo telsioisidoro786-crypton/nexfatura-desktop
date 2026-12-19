@@ -140,7 +140,11 @@
   Activation.isActive = function () {
     if (!_verificado) return false;
     var info = Activation.info();
-    if (!info || !info.installationId) return false;
+    if (!info) return false;
+    // v1.27.8-final — installationId vazio = ".nxact para qualquer dispositivo".
+    // Antes isto fazia o overlay reaparecer no boot depois de uma ativação
+    // por QR sem ID (o fluxo normal do painel).
+    if (info.installationId && info.installationId !== Activation.installationId()) return false;
     if (info.validUntil && info.validUntil < new Date().toISOString().slice(0, 10)) return false;
     return true;
   };
