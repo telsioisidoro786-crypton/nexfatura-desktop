@@ -50,11 +50,9 @@
     x += tag('TaxRegistrationNumber', company.nif, '    ');
     x += tag('TaxAccountingBasis', 'F', '    ');
     x += tag('CompanyName', company.name, '    ');
-    if (company.businessName) x += tag('BusinessName', company.businessName, '    ');
     x += '    <CompanyAddress>\n';
     x += tag('AddressDetail', company.address || '—', '      ');
     x += tag('City', company.city || 'Luanda', '      ');
-    x += tag('Province', company.province || 'Luanda', '      ');
     x += tag('Country', 'AO', '      ');
     x += '    </CompanyAddress>\n';
     x += tag('FiscalYear', period.fiscalYear, '    ');
@@ -76,26 +74,27 @@
     var taxId = c.taxId || defaultNIF || '999999999';
     var x = '    <Customer>\n';
     x += tag('CustomerID', c.id, '      ');
+    // v1.28.2 — AccountID e SelfBillingIndicator according to SAF-T AO 1.01_01.
+    x += tag('AccountID', c.accountId || 'Desconhecido', '      ');
     x += tag('CustomerTaxID', taxId, '      ');
     x += tag('CompanyName', c.name, '      ');
     x += '      <BillingAddress>\n';
     x += tag('AddressDetail', c.address || 'Consumidor final', '        ');
     x += tag('City', c.city || 'Luanda', '        ');
-    x += tag('Province', c.province || 'Luanda', '        ');
     x += tag('Country', 'AO', '        ');
     x += '      </BillingAddress>\n';
-    if (c.phone) x += tag('Phone', c.phone, '      ');
-    x += tag('CustomerType', c.consumidorFinal === false ? 'C' : 'P', '      ');
+    x += tag('SelfBillingIndicator', c.selfBilling ? '1' : '0', '      ');
     x += '    </Customer>\n';
     return x;
   }
 
   function buildProduct(p) {
     var x = '    <Product>\n';
-    x += tag('ProductType', p.type || 'P', '      '); // P=bens, S=serviço, O=outros
+    x += tag('ProductType', p.type || 'P', '      '); // P=bens, S=serviço
     x += tag('ProductCode', p.code, '      ');
     x += tag('ProductDescription', p.description, '      ');
-    x += tag('UoM', p.uom || 'UN', '      ');
+    // v1.28.2 — ProductNumberCode substitui o antigo UoM (que vai na Line).
+    x += tag('ProductNumberCode', p.numberCode || p.code, '      ');
     x += '    </Product>\n';
     return x;
   }
@@ -104,12 +103,13 @@
     var x = '    <TaxTable>\n';
     Object.keys(taxRates).forEach(function (k) {
       var r = taxRates[k];
-      x += '      <Tax>\n';
+      x += '      <TaxTableEntry>\n';
       x += tag('TaxType', r.type, '        ');
+      x += tag('TaxCountryRegion', r.countryRegion || 'AO', '        ');
       x += tag('TaxCode', r.code, '        ');
-      x += tag('TaxPercentage', r.pct, '        ');
       if (r.description) x += tag('Description', r.description, '        ');
-      x += '      </Tax>\n';
+      x += tag('TaxPercentage', r.pct, '        ');
+      x += '      </TaxTableEntry>\n';
     });
     x += '    </TaxTable>\n';
     return x;
@@ -135,43 +135,53 @@
     if (line.productCode) x += tag('ProductCode', line.productCode, '        ');
     x += tag('ProductDescription', line.description, '        ');
     x += tag('Quantity', (line.qtyMilli / 1000).toFixed(3), '        ');
+    // v1.28.2 — UnitOfMeasure e Description na linha (SAF-T AO 1.01_01).
+    x += tag('UnitOfMeasure', line.uom || 'UN', '        ');
     x += tag('UnitPrice', amt(line.unitPriceCents), '        ');
     x += tag(isDebit ? 'DebitAmount' : 'CreditAmount', amt(line.netCents), '        ');
-    if (line.discountCents) x += tag('SettlementAmount', amt(line.discountCents), '        ');
-    if (line.exemptionReason) x += tag('ExemptionReason', line.exemptionReason, '        ');
+    x += tag('TaxPointDate', isoDate(line.taxPointDate || line.issuedAt), '        ');
+    x += tag('Description', line.description, '        ');
     x += '        <Tax>\n';
     x += tag('TaxType', line.rate.type, '          ');
+    x += tag('TaxCountryRegion', line.rate.countryRegion || 'AO', '          ');
     x += tag('TaxCode', line.rate.code, '          ');
     x += tag('TaxPercentage', line.rate.pct, '          ');
     x += '        </Tax>\n';
-    x += tag('TaxPointDate', isoDate(line.taxPointDate || line.issuedAt), '        ');
+    x += tag('SettlementAmount', line.discountCents ? amt(line.discountCents) : '0.00', '        ');
+    if (line.exemptionReason) x += tag('ExemptionReason', line.exemptionReason, '        ');
     x += '      </Line>\n';
     return x;
   }
 
   function buildInvoice(doc) {
     var isDebit = doc.type === 'NC'; // nota de crédito abate: DebitAmount
+    var sr = doc.specialRegimes || {};
     var x = '      <Invoice>\n';
     x += tag('InvoiceNo', doc.docNo, '        ');
-    x += tag('InvoiceStatus', doc.status === 'issued' ? 'N' : 'A', '        ');
-    x += tag('InvoiceStatusDate', isoDateTime(doc.systemEntryAt), '        ');
+    // v1.28.2 — sequência conforme SAF-T AO 1.01_01 (DocumentStatus antes do Hash).
+    x += '        <DocumentStatus>\n';
+    x += tag('InvoiceStatus', doc.status === 'issued' ? 'N' : 'A', '          ');
+    x += tag('InvoiceStatusDate', isoDateTime(doc.systemEntryAt), '          ');
+    x += tag('SourceID', doc.documentSourceId || 'POS', '          ');
+    x += tag('SourceBilling', doc.sourceBilling || 'P', '          ');
+    x += '        </DocumentStatus>\n';
     x += tag('Hash', doc.hash, '        ');
+    x += tag('HashControl', doc.hashControl || '1', '        ');
     x += tag(
       'Period',
-      doc.year + String(String(doc.issuedAt).slice(5, 7)).padStart(2, '0'),
+      String(doc.year) + String(String(doc.issuedAt).slice(5, 7)).padStart(2, '0'),
       '        '
     );
     x += tag('InvoiceDate', isoDate(doc.issuedAt), '        ');
-    x += tag('SystemEntryDate', isoDateTime(doc.systemEntryAt), '        ');
     x += tag('InvoiceType', doc.type, '        ');
+    x += '        <SpecialRegimes>\n';
+    x += tag('SelfBillingIndicator', sr.selfBilling ? '1' : '0', '          ');
+    x += tag('CashVATSchemeIndicator', sr.cashVat ? '1' : '0', '          ');
+    x += tag('ThirdPartiesBillingIndicator', sr.thirdParties ? '1' : '0', '          ');
+    x += '        </SpecialRegimes>\n';
+    x += tag('SourceID', doc.sourceId || 'POS', '        ');
+    x += tag('SystemEntryDate', isoDateTime(doc.systemEntryAt), '        ');
     x += tag('CustomerID', doc.customer ? doc.customer.id || 'CF' : 'CF', '        ');
-    x += tag('CustomerTaxID', doc.customer ? doc.customer.taxId : '999999999', '        ');
-    x += '        <DocumentStatus>\n';
-    x += tag('InvoiceStatus', 'N', '          ');
-    x += tag('InvoiceStatusDate', isoDateTime(doc.systemEntryAt), '          ');
-    x += tag('SourceID', 'POS', '          ');
-    x += tag('SourceBilling', 'P', '          ');
-    x += '        </DocumentStatus>\n';
     (doc.lines || []).forEach(function (l, i) {
       x += buildLine(
         {
@@ -181,6 +191,8 @@
           unitPriceCents: l.unitPriceCents,
           netCents: l.netCents,
           rate: l.rate,
+          uom: l.uom || l.unitOfMeasure,
+          discountCents: l.discountCents,
           exemptionReason: l.exemptionReason,
           issuedAt: doc.issuedAt,
         },
@@ -274,6 +286,66 @@
     return x;
   }
 
+  /**
+   * v1.28.2 — validação estrutural fail-closed antes de exportar.
+   * Não substitui o XSD oficial da AGT, mas impede a exportação de um XML
+   * com os desvios já identificados face ao formato 1.01_01.
+   */
+  function validarEstrutura(xml) {
+    var erros = [];
+    function bloco(tagNome) {
+      var re = new RegExp('<' + tagNome + '\\b[\\s\\S]*?</' + tagNome + '>', 'g');
+      return xml.match(re) || [];
+    }
+    function exige(texto, campo) {
+      if (!texto.includes('<' + campo + '>')) erros.push('falta ' + campo);
+    }
+
+    if (!xml.includes('<AuditFile xmlns="urn:OECD:StandardAuditFile-Tax:AO_1.01_01">')) {
+      erros.push('namespace AuditFile incorreto');
+    }
+
+    var header = bloco('Header')[0] || '';
+    [
+      'AuditFileVersion', 'CompanyID', 'TaxRegistrationNumber', 'TaxAccountingBasis',
+      'CompanyName', 'CompanyAddress', 'FiscalYear', 'StartDate', 'EndDate',
+      'CurrencyCode', 'DateCreated', 'TaxEntity', 'ProductCompanyTaxID',
+      'SoftwareValidationNumber', 'ProductID', 'ProductVersion',
+    ].forEach(function (campo) { exige(header, campo); });
+
+    bloco('Customer').forEach(function (c) {
+      exige(c, 'AccountID'); exige(c, 'CustomerTaxID'); exige(c, 'SelfBillingIndicator');
+      if (c.includes('<CustomerType>')) erros.push('CustomerType não pertence ao esquema');
+    });
+    bloco('Product').forEach(function (p) {
+      exige(p, 'ProductNumberCode');
+      if (p.includes('<UoM>')) erros.push('UoM no Product deve ser ProductNumberCode');
+    });
+    var tabela = bloco('TaxTable')[0] || '';
+    if (tabela.includes('<Tax>')) erros.push('TaxTable usa <Tax> em vez de <TaxTableEntry>');
+    if (tabela && !tabela.includes('<TaxTableEntry>')) erros.push('TaxTable sem TaxTableEntry');
+
+    bloco('Invoice').forEach(function (f, i) {
+      if ((f.match(/<DocumentStatus>/g) || []).length !== 1) {
+        erros.push('fatura ' + (i + 1) + ': DocumentStatus deve existir uma vez');
+      }
+      // InvoiceStatus fora de DocumentStatus (duplicado) — procurar antes do bloco.
+      var antes = f.slice(0, f.indexOf('<DocumentStatus>'));
+      if (antes.includes('<InvoiceStatus>')) {
+        erros.push('fatura ' + (i + 1) + ': InvoiceStatus duplicado fora de DocumentStatus');
+      }
+      ['Hash', 'HashControl', 'Period', 'InvoiceDate', 'InvoiceType',
+       'SpecialRegimes', 'SourceID', 'SystemEntryDate', 'CustomerID', 'DocumentTotals']
+        .forEach(function (campo) { exige(f, campo); });
+      (f.match(/<Line>[\s\S]*?<\/Line>/g) || []).forEach(function (l) {
+        exige(l, 'LineNumber'); exige(l, 'Quantity'); exige(l, 'UnitPrice');
+        exige(l, 'UnitOfMeasure'); exige(l, 'Description'); exige(l, 'Tax');
+      });
+    });
+
+    return { ok: erros.length === 0, errors: erros };
+  }
+
   // ------------------------------------------------------------------ AuditFile
   /**
    * @param {object} params {
@@ -309,6 +381,11 @@
     xml += '  </SourceDocuments>\n';
     xml += buildGlEntries(docs);
     xml += '</AuditFile>\n';
+    // v1.28.2 — fail-closed: nunca exportar um XML com desvios conhecidos.
+    var validacao = validarEstrutura(xml);
+    if (!validacao.ok) {
+      throw new Error('[FiscalSaft] XML inválido: ' + validacao.errors.join('; '));
+    }
     return xml;
   }
 
@@ -423,6 +500,7 @@
     buildAuditFile: buildAuditFile,
     exportPeriod: exportPeriod,
     downloadXml: downloadXml,
+    validarEstrutura: validarEstrutura,
     esc: esc,
     amt: amt,
   };
